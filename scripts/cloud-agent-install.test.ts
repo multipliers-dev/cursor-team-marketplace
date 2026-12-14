@@ -332,7 +332,11 @@ exit 1
     const { repo, scripts } = seedRepo();
     writeFileSync(join(repo, ".nvmrc"), "26\n");
     const fakeBin = join(repo, "fake-bin");
-    installFakeNode(fakeBin, "26");
+    mkdirSync(fakeBin, { recursive: true });
+    installFakeNode(fakeBin, "22");
+    const prefix = join(repo, "i11-prefix");
+    const tarball = buildStubTarball(repo, 26);
+    installFakeCurl(fakeBin, tarball, 26);
     const outside = mkdtempSync(join(tmpdir(), "th-outside-"));
     cleanupDirs.add(outside);
     writeFileSync(join(outside, ".nvmrc"), "22\n");
@@ -344,6 +348,7 @@ exit 1
         ...process.env,
         HOME: repo,
         PATH: `${fakeBin}:/usr/bin:/bin`,
+        CLOUD_AGENT_NODE_PREFIX: prefix,
       },
     });
     expect(result.status).toBe(0);
