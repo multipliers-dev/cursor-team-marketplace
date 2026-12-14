@@ -88,6 +88,111 @@ exec "$orig/$hook" "$@"
   return agentHooks;
 }
 
+const LAYER1_SCRIPT_NAMES = [
+  "prepare-git-hooks.sh",
+  "verify-git-hooks.sh",
+  "ensure-hooks.sh",
+  "husky-shim-repair.sh",
+] as const;
+
+function copyLayer1Scripts(
+  destDir: string,
+  opts?: { ensureHooksBody?: string }
+) {
+  mkdirSync(destDir, { recursive: true });
+  for (const name of LAYER1_SCRIPT_NAMES) {
+    const dest = join(destDir, name);
+    if (name === "ensure-hooks.sh" && opts?.ensureHooksBody) {
+      writeFileSync(dest, opts.ensureHooksBody, { mode: 0o755 });
+    } else {
+      copyFileSync(join(scriptsDir, name), dest);
+      chmodSync(dest, 0o755);
+    }
+  }
+}
+
+/** Pre-1.18.1 ensure-hooks: diagnostics on stdout (savepoints-lite / npm pack regression). */
+function ensureHooksPreStdoutFixBody(): string {
+  return readFileSync(ensureHooks, "utf8")
+    .replace(
+      'echo "[ensure-hooks] Restored core.hooksPath to $AGENT_HOOKS_DIR" >&2',
+      'echo "[ensure-hooks] Restored core.hooksPath to $AGENT_HOOKS_DIR"'
+    )
+    .replace(
+      'echo "[ensure-hooks] Updated original hooks path to $BRIDGE_DIR" >&2',
+      'echo "[ensure-hooks] Updated original hooks path to $BRIDGE_DIR"'
+    )
+    .replace(
+      'echo "[ensure-hooks] Created $hook_name hook symlink" >&2',
+      'echo "[ensure-hooks] Created $hook_name hook symlink"'
+    );
+}
+
+function setupB5AgentHooksPackFixture(home: string, fixture: string) {
+  const agentHooks = join(home, ".cursor", "agent-hooks", "pack-bridge");
+  mkdirSync(agentHooks, { recursive: true });
+  writeFileSync(join(agentHooks, ".dispatcher"), "#!/bin/sh\n", { mode: 0o755 });
+  mkdirSync(join(fixture, ".husky"), { recursive: true });
+  writeFileSync(join(fixture, ".husky", "pre-commit"), "#!/bin/sh\n");
+  expect(spawnSync("git", ["init"], { cwd: fixture, encoding: "utf8" }).status).toBe(
+    0
+  );
+  spawnSync("git", ["-C", fixture, "config", "core.hooksPath", ".husky/_"], {
+    encoding: "utf8",
+  });
+  writeFileSync(
+    join(fixture, "package.json"),
+    JSON.stringify(
+      {
+        name: "layer1-pack-fixture",
+        private: true,
+        version: "0.0.0",
+        scripts: { prepare: "sh scripts/prepare-git-hooks.sh" },
+      },
+      null,
+      2
+    )
+  );
+  return agentHooks;
+}
+
+function runNpmPackDryRunJson(
+  fixture: string,
+  home: string,
+  npmSpec: string
+): ReturnType<typeof spawnSync> {
+  return spawnSync(
+    "npx",
+    ["-y", npmSpec, "pack", "--dry-run", "--json", "--ignore-scripts"],
+    {
+      cwd: fixture,
+      encoding: "utf8",
+      env: envWithoutGit({
+        HOME: home,
+        CI: "true",
+        VERCEL: "",
+        GITHUB_ACTIONS: "",
+        HUSKY: "",
+      }),
+    }
+  );
+}
+
+function strictJsonParseOk(stdout: string): boolean {
+  try {
+    JSON.parse(stdout);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function simulateHuskyResetHooksPath(fixture: string) {
+  spawnSync("git", ["-C", fixture, "config", "core.hooksPath", ".husky/_"], {
+    encoding: "utf8",
+  });
+}
+
 function extractAgentsBlock(markdown: string): string {
   const start = markdown.indexOf(BEGIN_MARKER);
   const end = markdown.indexOf(END_MARKER);
@@ -204,7 +309,7 @@ exit "$HUSKY_STUB_EXIT"
     const gitInit = spawnSync("git", ["init"], { cwd: work, encoding: "utf8" });
     expect(gitInit.status).toBe(0);
 
-  const runPrepare = (exitCode: string) =>
+    const runPrepare = (exitCode: string) =>
       spawnSync("sh", [join(work, "scripts/prepare-git-hooks.sh")], {
         cwd: work,
         encoding: "utf8",
@@ -228,62 +333,40 @@ exit "$HUSKY_STUB_EXIT"
     expect(fail.status).not.toBe(0);
   });
 
-  it("B5 — npm pack --json stdout parses with prepare on stderr only", () => {
-    const fixture = makeTempDir("b5-fixture-");
-    const fixtureScripts = join(fixture, "scripts");
-    mkdirSync(fixtureScripts, { recursive: true });
-    for (const name of [
-      "prepare-git-hooks.sh",
-      "verify-git-hooks.sh",
-      "ensure-hooks.sh",
-      "husky-shim-repair.sh",
-    ]) {
-      copyFileSync(join(scriptsDir, name), join(fixtureScripts, name));
-      chmodSync(join(fixtureScripts, name), 0o755);
-    }
-    mkdirSync(join(fixture, ".husky"), { recursive: true });
-    writeFileSync(join(fixture, ".husky", "pre-commit"), "#!/bin/sh\n");
-    writeFileSync(
-      join(fixture, "package.json"),
-      JSON.stringify(
-        {
-          name: "layer1-pack-fixture",
-          private: true,
-          version: "0.0.0",
-          scripts: { prepare: "sh scripts/prepare-git-hooks.sh" },
-        },
-        null,
-        2
-      )
-    );
-    const gitInit = spawnSync("git", ["init"], { cwd: fixture, encoding: "utf8" });
-    expect(gitInit.status).toBe(0);
-
+  it("B5 — agent-hooks Restored during npm pack stays off stdout (pre-fix breaks JSON)", () => {
     const home = makeTempDir("b5-home-");
-    const packEnv = envWithoutGit({
-      HOME: home,
-      CI: "true",
-      VERCEL: "",
-      GITHUB_ACTIONS: "",
-      HUSKY: "",
+    const fixture = makeTempDir("b5-fixture-");
+    const agentHooks = setupB5AgentHooksPackFixture(home, fixture);
+    const fixtureScripts = join(fixture, "scripts");
+
+    copyLayer1Scripts(fixtureScripts, {
+      ensureHooksBody: ensureHooksPreStdoutFixBody(),
     });
 
-    for (const npmSpec of ["npm@10.9.9", "npm@11.8.0"]) {
-      const first = spawnSync(
-        "npx",
-        ["-y", npmSpec, "pack", "--dry-run", "--json", "--ignore-scripts"],
-        { cwd: fixture, encoding: "utf8", env: packEnv }
-      );
-      expect(first.status).toBe(0);
-      expect(() => JSON.parse(first.stdout)).not.toThrow();
+    const npmSpecs = ["npm@10.9.9", "npm@11.8.0"] as const;
 
-      const steady = spawnSync(
-        "npx",
-        ["-y", npmSpec, "pack", "--dry-run", "--json", "--ignore-scripts"],
-        { cwd: fixture, encoding: "utf8", env: packEnv }
-      );
-      expect(steady.status).toBe(0);
-      expect(() => JSON.parse(steady.stdout)).not.toThrow();
+    const contaminatedSteady = runNpmPackDryRunJson(fixture, home, npmSpecs[0]);
+    expect(contaminatedSteady.status).toBe(0);
+    expect(contaminatedSteady.stdout).toContain(
+      "[ensure-hooks] Restored core.hooksPath"
+    );
+    expect(strictJsonParseOk(contaminatedSteady.stdout)).toBe(false);
+    expect(
+      spawnSync("git", ["-C", fixture, "config", "--get", "core.hooksPath"], {
+        encoding: "utf8",
+      }).stdout.trim()
+    ).toBe(agentHooks);
+
+    simulateHuskyResetHooksPath(fixture);
+
+    copyLayer1Scripts(fixtureScripts);
+
+    for (const npmSpec of npmSpecs) {
+      const pack = runNpmPackDryRunJson(fixture, home, npmSpec);
+      expect(pack.status).toBe(0);
+      expect(pack.stdout).not.toContain("[ensure-hooks] Restored core.hooksPath");
+      expect(strictJsonParseOk(pack.stdout)).toBe(true);
+      simulateHuskyResetHooksPath(fixture);
     }
   }, 120_000);
 
@@ -308,9 +391,7 @@ exit "$HUSKY_STUB_EXIT"
     expect(result.stderr).toContain("agent-hooks");
   });
 
-  it("B7 — git commit reaches hook through dispatcher chain", () => {
-    const home = makeTempDir("b7-home-");
-    const work = makeTempDir("b7-repo-");
+  function runB7Commit(home: string, work: string, hookExit: number) {
     const agentHooks = setupAgentHooksChain(home, work);
     spawnSync("sh", [ensureHooks], {
       cwd: work,
@@ -325,7 +406,7 @@ exit "$HUSKY_STUB_EXIT"
       join(work, ".husky", "pre-commit"),
       `#!/usr/bin/env sh
 touch "${marker}"
-exit 0
+exit ${hookExit}
 `
     );
     chmodSync(join(work, ".husky", "pre-commit"), 0o755);
@@ -362,14 +443,37 @@ exec "$(git rev-parse --show-toplevel)/.husky/pre-commit"
         }),
       }
     );
-    expect(
-      spawnSync("git", ["-C", work, "config", "--get", "core.hooksPath"], {
-        encoding: "utf8",
-      }).stdout.trim()
-    ).toBe(agentHooks);
-    expect(commit.status).toBe(0);
-    expect(existsSync(marker)).toBe(true);
-  });
+    return { agentHooks, commit, marker };
+  }
+
+  it(
+    "B7 — git commit reaches hook through dispatcher chain",
+    () => {
+      const home = makeTempDir("b7-home-");
+      const work = makeTempDir("b7-repo-");
+      const { agentHooks, commit, marker } = runB7Commit(home, work, 0);
+      expect(
+        spawnSync("git", ["-C", work, "config", "--get", "core.hooksPath"], {
+          encoding: "utf8",
+        }).stdout.trim()
+      ).toBe(agentHooks);
+      expect(commit.status).toBe(0);
+      expect(existsSync(marker)).toBe(true);
+    },
+    15_000
+  );
+
+  it(
+    "B7 — failing hook makes git commit exit non-zero",
+    () => {
+      const home = makeTempDir("b7-fail-home-");
+      const work = makeTempDir("b7-fail-repo-");
+      const { commit, marker } = runB7Commit(home, work, 1);
+      expect(commit.status).not.toBe(0);
+      expect(existsSync(marker)).toBe(true);
+    },
+    15_000
+  );
 
   it("B8 — session-ensure-git-hooks banners on stderr only", () => {
     const home = makeTempDir("b8-home-");

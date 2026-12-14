@@ -27,6 +27,10 @@ If `want` differs from `have` (or `path` is `/exec-daemon/node`), you are on the
 . scripts/cloud-agent-session-path.sh && npm run typecheck
 ```
 
+After sourcing, rerun `node -v` (or the detect one-liner) in that **same** command. If the
+pinned major still does not match, say so in your report and do not claim recovery succeeded —
+this is a manual check, not a session gate.
+
 - The correction applies only to that command, its npm scripts and child processes (including
   git hooks started by a `git commit` in that command). It may **not** persist to your next,
   independent command. Source it again every time.

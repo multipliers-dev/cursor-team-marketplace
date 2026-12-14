@@ -16,8 +16,6 @@ REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 # shellcheck source=/dev/null
 . "$SCRIPT_DIR/cloud-agent-session-path.sh"
 
-MARKER="team-harness-cloud-node-path"
-
 read_nvmrc_major() {
   if [ ! -f "${REPO_ROOT}/.nvmrc" ]; then
     return 1
@@ -82,7 +80,7 @@ install_node_major() {
   _tmpdir=$(mktemp -d)
   _extracted="${_tmpdir}/${_dir}"
 
-  echo "[${MARKER}] Installing Node ${_version} into ${_prefix} (major pin ${_major})"
+  echo "[team-harness-cloud-node-path] Installing Node ${_version} into ${_prefix} (major pin ${_major})"
   curl -fsSL "$_url" | tar -xJ -C "$_tmpdir"
   if [ ! -d "$_extracted" ]; then
     echo "error: expected extracted Node directory ${_extracted}" >&2
@@ -118,7 +116,7 @@ maybe_install_node_from_nvmrc() {
   fi
   _current_major=$(current_node_major)
   if [ "$_current_major" = "$_target_major" ]; then
-    echo "[${MARKER}] Node major ${_target_major} already on PATH"
+    echo "[team-harness-cloud-node-path] Node major ${_target_major} already on PATH"
     return 0
   fi
   install_node_major "$_target_major"
@@ -132,11 +130,11 @@ run_declared_install() {
     exit 1
   }
   if [ "$#" -gt 0 ]; then
-    echo "[${MARKER}] Running install command: $*"
+    echo "[team-harness-cloud-node-path] Running install command: $*"
     exec "$@"
   fi
   if [ -n "${CLOUD_AGENT_INSTALL_CMD:-}" ]; then
-    echo "[${MARKER}] Running CLOUD_AGENT_INSTALL_CMD"
+    echo "[team-harness-cloud-node-path] Running CLOUD_AGENT_INSTALL_CMD"
     exec sh -c "$CLOUD_AGENT_INSTALL_CMD"
   fi
   echo "error: dependency install command required (set CLOUD_AGENT_INSTALL_CMD or pass command as arguments)" >&2
