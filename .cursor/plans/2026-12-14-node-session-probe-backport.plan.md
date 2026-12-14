@@ -7,7 +7,7 @@ todos:
     status: completed
   - id: marketplace-probe
     content: "PR (cursor-team-marketplace): cloud-agent-start compare + vitest probe + team-harness 1.17.1 bump + version docs"
-    status: pending
+    status: completed
   - id: portfolio-sync
     content: "PR (portfolio): byte-identical cloud-agent-start.sh + behavioural probe tests after marketplace-probe merges"
     status: pending

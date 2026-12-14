@@ -30,7 +30,7 @@ Copy into a target repo during one-time bootstrap — locate scripts in the inst
 | `scripts/format-after-edit.sh`        | Optional Layer 2a: fail-open Prettier on agent edits (copy to `.cursor/hooks/format.sh`)                 |
 | `scripts/cloud-agent-session-path.sh` | Prepend `/usr/local/bin` on `PATH` (idempotent)                                                            |
 | `scripts/cloud-agent-install.sh`      | Node-from-`.nvmrc` major → full prefix under `/usr/local`; persist PATH; run declared dependency command |
-| `scripts/cloud-agent-start.sh`        | Session PATH + Node probe log + blocking `ensure-hooks` (wait mode, default 120s)                          |
+| `scripts/cloud-agent-start.sh`        | Session PATH + Node probe log + **compare line** (`[OK]` / `[MISMATCH]` / `[UNPINNED]` / `[INDETERMINATE]`; actual-first; reads `REPO_ROOT/.nvmrc`; diagnostic only) + blocking `ensure-hooks` (wait mode, default 120s) |
 | `scripts/validate-plans.ts` + `scripts/lib/plan-validate.ts` | Canonical validator source (marketplace dev/CI via `npm run validate:plans`; consumers use npm package — see [docs/plan-validation.md](docs/plan-validation.md)) |
 
 Published CLI for consumers: `@multipliers-dev/plan-validator` in [packages/plan-validator](../../../packages/plan-validator/). See [centralized-consumption.md](docs/centralized-consumption.md) and [plan-validation.md](docs/plan-validation.md).
