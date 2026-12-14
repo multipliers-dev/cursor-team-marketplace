@@ -19,7 +19,7 @@ todos:
     status: completed
   - id: amend-plan-1.18.1-remediation
     content: "Plan-only PR — amend this plan for Michael-accepted revised remediation (team-harness 1.18.1 scope, hosted evidence, round-3 gate)"
-    status: in_progress
+    status: completed
   - id: hosted-path-probe
     content: "Manual gate (Resumes, no PR): H-A0, H-A1 (same-command recovery + NODE_OPTIONS execPath), H-A2, H-S1 (snippet necessity). Evidence recorded in Amendment 2026-12-14 (bc-1e9e545a); snippet removal authorized"
     status: completed
@@ -282,7 +282,7 @@ Each consumer implementation PR must include in the description:
 7. **Node-pinned repos only:** canonical AGENTS block present and byte-identical to team-harness template (**C7**). Correct overclaims (e.g. Codenames AGENTS.md lines 33 and 66) in the same re-sync PR.
 8. Any test asserting Layer-1 diagnostics on **stdout** is retargeted to **stderr** (**X-1**).
 
-**`consumer-resync-1.18.1` contract:** same items with canonical merge SHA **1.18.1**; grep each repo for stdout assertion strings (`Restored core.hooksPath`, `Skipping husky install`, etc.).
+**`consumer-resync-1.18.1` contract:** same items with canonical merge SHA **1.18.1**; grep each repo for stdout assertion strings (`Restored core.hooksPath`, `Skipping husky install`, etc.). Hosted H-A0/H-A1/H-A3 evidence is **not** required to open or merge consumer re-sync PRs (collected in **`hosted-verification-gate` round 3**).
 
 ---
 
@@ -362,8 +362,8 @@ Multi-slice plans stack **execution order**, not Git branches. Integration branc
 **Patch phase (1.18.1 — after amended plan merges):**
 
 - **`hosted-path-probe`** (Resumes manual gate) may run **before or alongside** **`canonical-patch-release-1.18.1`**; prerequisite evidence is recorded in **Amendment 2026-12-14** (H-A1, H-S1 complete).
-- **`consumer-resync-1.18.1`** (six repos) runs **in parallel** after **`canonical-patch-release-1.18.1`** merges and validates; **no ordering** between consumers (one cloud agent per repo).
-- **`hosted-verification-gate`** **round 3** starts only after **every** re-sync merges and **each** repo has a **new** environment Build.
+- **`consumer-resync-1.18.1`** (six repos) runs **in parallel** after **`canonical-patch-release-1.18.1`** merges and validates; **no ordering** between consumers (one cloud agent per repo). **Consumer PR acceptance is local/CI only** (vendored hashes, AGENTS block test, stdout retargeting, etc.) — **not** hosted H-A0/H-A1/H-A3 per repo.
+- **`hosted-verification-gate`** **round 3** starts only after **every** re-sync merges and **each** repo has a **new** environment Build; round 3 collects **per-repo** hosted H-A0, H-A1, H-A2, H-A3 (pinned repos), and H-C1.
 
 ```mermaid
 flowchart TD
@@ -485,7 +485,9 @@ All D1–D11 cases: **behavioural** (isolated temp repo, stub session-path + `en
 | A-D2 | Non-persistence | second independent `bash -c` → mismatch again |
 | A-D3 | Canonical block integrity | template exists; marker extract hash matches canonical file |
 
-### Hosted checks (manual — round 3 and prerequisite probe)
+### Hosted checks (manual — `hosted-path-probe` prerequisite on Resumes; **per-repo H-A\*** in round 3 after re-sync Builds)
+
+Per-repo H-A0, H-A1, H-A2, and H-A3 (pinned repos) run in **`hosted-verification-gate` round 3**, not as a gate on each **`consumer-resync-1.18.1`** PR.
 
 | ID | Check | Pass condition |
 | -- | ------ | -------------- |
@@ -551,7 +553,9 @@ Manual gates serve two distinct purposes:
 
 **Goal:** Amend this plan per **Amendment 2026-12-14**; add todos `hosted-path-probe`, `canonical-patch-release-1.18.1`, `consumer-resync-1.18.1`; re-scope **`hosted-verification-gate`** as round 3.
 
-**Acceptance:** `npm run validate:plans` pass; execution gate paragraph present; no instruction for durable docs to link to this plan file.
+**Acceptance:** `npm run validate:plans` pass; execution gate paragraph present; no instruction for durable docs to link to this plan file; mark `amend-plan-1.18.1-remediation` **`completed`** in plan frontmatter in the plan-only PR.
+
+**Status:** **`completed`** in plan frontmatter when the plan-only PR merges (mark in the same PR that amends the plan).
 
 ---
 
@@ -603,7 +607,7 @@ Manual gates serve two distinct purposes:
 
 **Goal:** Re-vendor changed Layer-1 + `cloud-agent-start.sh` + install if snippet removal; AGENTS block + corrections (codenames :33,:66); portfolio stderr assertions; grep stdout strings in all repos; savepoints-lite `npm run verify` on npm 10.9.9 Build.
 
-**Acceptance:** Consumer contract items 1–8 at **1.18.1** SHA; H-A0/H-A1/H-A3 per repo demonstrated on new Build before round 3.
+**Acceptance:** Consumer contract items 1–8 at **1.18.1** SHA satisfied via **local/CI** verification (C3/C7 byte hashes, AGENTS block extractor test when pinned, X-1 stdout→stderr retargeting, repo test/typecheck/verify recipe including savepoints-lite `npm run verify` on a valid Build). **Do not** require hosted H-A0/H-A1/H-A3 before opening or merging the consumer PR; per-repo hosted detection/recovery and clone hook runtime (H-A0–H-A3, H-C1) are recorded in **`hosted-verification-gate` round 3** after the re-sync merges and a **new** environment Build succeeds.
 
 ---
 
@@ -899,7 +903,7 @@ Repositories: <one of renovate-workflow | portfolio | codenames-ai-guesser | res
 
 Deliverables: Consumer contract items 1–8 at 1.18.1 SHA; C7 AGENTS block when pinned; X-1 stdout→stderr; codenames AGENTS :33/:66 fixes when applicable.
 
-Verification: repo documented test recipe; savepoints-lite npm run verify on valid Build.
+Verification: repo documented local/CI test recipe (C3/C7/X-1); savepoints-lite npm run verify on valid Build. Hosted H-A0/H-A1/H-A3 per repo is round 3 only — not a prerequisite to open or merge this PR.
 ```
 
 ### hosted-baseline-gate
