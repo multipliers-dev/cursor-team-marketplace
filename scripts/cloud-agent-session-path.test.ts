@@ -1,5 +1,14 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -38,17 +47,55 @@ function runSessionPath(pathEnv: string, extraEnv: Record<string, string> = {}) 
   return result.split(":").filter(Boolean);
 }
 
-function makeRepoWithStart(): string {
+function startRanMarkerPath(repo: string) {
+  return join(repo, "start-ran.marker");
+}
+
+function makeRepoWithStart(useMarkerStub = false): string {
   const repo = mkdtempSync(join(tmpdir(), "th-path-repo-"));
   cleanupDirs.add(repo);
   const scripts = join(repo, "scripts");
   mkdirSync(scripts, { recursive: true });
-  copyFileSync(canonicalStart, join(scripts, "cloud-agent-start.sh"));
+  if (useMarkerStub) {
+    writeFileSync(
+      join(scripts, "cloud-agent-start.sh"),
+      `#!/usr/bin/env sh
+printf started >"$CLOUD_AGENT_START_RAN_MARKER"
+exit 0
+`,
+      { mode: 0o755 }
+    );
+  } else {
+    copyFileSync(canonicalStart, join(scripts, "cloud-agent-start.sh"));
+    chmodSync(join(scripts, "cloud-agent-start.sh"), 0o755);
+  }
   writeFileSync(join(scripts, "ensure-hooks.sh"), "#!/usr/bin/env sh\nexit 0\n", {
     mode: 0o755,
   });
-  chmodSync(join(scripts, "cloud-agent-start.sh"), 0o755);
   return repo;
+}
+
+function runComposed(
+  repo: string,
+  env: Record<string, string | undefined> = {}
+) {
+  const marker = startRanMarkerPath(repo);
+  return spawnSync(
+    "sh",
+    ["-c", ". ./scripts/cloud-agent-session-path.sh && sh ./scripts/cloud-agent-start.sh"],
+    {
+      cwd: repo,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        HOME: repo,
+        PATH: "/usr/bin:/bin",
+        CURSOR_AGENT_SOCKET: "/nonexistent/cursor-agent.sock",
+        CLOUD_AGENT_START_RAN_MARKER: marker,
+        ...env,
+      },
+    }
+  );
 }
 
 describe("cloud-agent-session-path (behavioural matrix P1–P10)", () => {
@@ -82,6 +129,27 @@ describe("cloud-agent-session-path (behavioural matrix P1–P10)", () => {
     expect(second).toBe(first);
   });
 
+  it("P5 — reorder failure propagates when sourced (hash -r does not mask)", () => {
+    const dir = mkdtempSync(join(tmpdir(), "th-path-fail-"));
+    cleanupDirs.add(dir);
+    const broken = readFileSync(canonicalSessionPath, "utf8").replace(
+      "  return 0\n}",
+      "  return 1\n}"
+    );
+    const sessionPathScript = join(dir, "cloud-agent-session-path.sh");
+    writeFileSync(sessionPathScript, broken, { mode: 0o755 });
+    const result = spawnSync(
+      "sh",
+      ["-c", `. "${sessionPathScript}" && echo after`],
+      {
+        encoding: "utf8",
+        env: { ...process.env, PATH: "/usr/bin:/bin" },
+      }
+    );
+    expect(result.status).not.toBe(0);
+    expect(result.stdout).not.toContain("after");
+  });
+
   it("P10 — CLOUD_AGENT_NODE_PREFIX honoured", () => {
     const prefix = mkdtempSync(join(tmpdir(), "th-prefix-"));
     cleanupDirs.add(prefix);
@@ -93,67 +161,35 @@ describe("cloud-agent-session-path (behavioural matrix P1–P10)", () => {
 
 describe("composed PATH correction (P6–P8)", () => {
   it("P6 — missing session-path prevents start from running", () => {
-    const repo = makeRepoWithStart();
-    const result = spawnSync(
-      "sh",
-      ["-c", ". ./scripts/cloud-agent-session-path.sh && sh ./scripts/cloud-agent-start.sh"],
-      {
-        cwd: repo,
-        encoding: "utf8",
-        env: {
-          ...process.env,
-          HOME: repo,
-          PATH: "/usr/bin:/bin",
-          CURSOR_AGENT_SOCKET: "/nonexistent/cursor-agent.sock",
-        },
-      }
-    );
+    const repo = makeRepoWithStart(true);
+    const marker = startRanMarkerPath(repo);
+    const result = runComposed(repo);
     expect(result.status).not.toBe(0);
+    expect(existsSync(marker)).toBe(false);
   });
 
   it("P7 — session-path exits non-zero prevents start", () => {
-    const repo = makeRepoWithStart();
+    const repo = makeRepoWithStart(true);
+    const marker = startRanMarkerPath(repo);
     writeFileSync(
       join(repo, "scripts", "cloud-agent-session-path.sh"),
       "#!/usr/bin/env sh\nexit 1\n",
       { mode: 0o755 }
     );
-    const result = spawnSync(
-      "sh",
-      ["-c", ". ./scripts/cloud-agent-session-path.sh && sh ./scripts/cloud-agent-start.sh"],
-      {
-        cwd: repo,
-        encoding: "utf8",
-        env: {
-          ...process.env,
-          HOME: repo,
-          PATH: "/usr/bin:/bin",
-          CURSOR_AGENT_SOCKET: "/nonexistent/cursor-agent.sock",
-        },
-      }
-    );
+    const result = runComposed(repo);
     expect(result.status).not.toBe(0);
+    expect(existsSync(marker)).toBe(false);
   });
 
-  it("P8 — unreadable session-path prevents start", () => {
-    const repo = makeRepoWithStart();
-    copyFileSync(canonicalSessionPath, join(repo, "scripts", "cloud-agent-session-path.sh"));
-    chmodSync(join(repo, "scripts", "cloud-agent-session-path.sh"), 0o000);
-    const result = spawnSync(
-      "sh",
-      ["-c", ". ./scripts/cloud-agent-session-path.sh && sh ./scripts/cloud-agent-start.sh"],
-      {
-        cwd: repo,
-        encoding: "utf8",
-        env: {
-          ...process.env,
-          HOME: repo,
-          PATH: "/usr/bin:/bin",
-          CURSOR_AGENT_SOCKET: "/nonexistent/cursor-agent.sock",
-        },
-      }
-    );
+  it("P8 — non-sourceable session-path prevents start", () => {
+    const repo = makeRepoWithStart(true);
+    const marker = startRanMarkerPath(repo);
+    const sessionPath = join(repo, "scripts", "cloud-agent-session-path.sh");
+    rmSync(sessionPath, { force: true });
+    mkdirSync(sessionPath);
+    const result = runComposed(repo);
     expect(result.status).not.toBe(0);
+    expect(existsSync(marker)).toBe(false);
   });
 
   it("P9 — start alone succeeds when PATH correction not required", () => {

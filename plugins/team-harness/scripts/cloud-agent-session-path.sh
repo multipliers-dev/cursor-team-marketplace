@@ -5,9 +5,11 @@
 # source repeatedly.
 #
 # Do not rewrite /usr/bin/node or Cursor exec-daemon binaries; only adjust PATH.
+# On failure, return non-zero when sourced (does not exit the caller's shell).
 
 team_harness_cloud_reorder_path() {
   _prefix=${CLOUD_AGENT_NODE_PREFIX:-/usr/local}
+  [ -n "$_prefix" ] || return 1
   _bin_dir="${_prefix}/bin"
   _out=""
   _saved_ifs=$IFS
@@ -29,7 +31,8 @@ team_harness_cloud_reorder_path() {
   fi
   export PATH
   unset _prefix _bin_dir _out _saved_ifs _p
+  return 0
 }
 
-team_harness_cloud_reorder_path
+team_harness_cloud_reorder_path || return $?
 hash -r 2>/dev/null || true

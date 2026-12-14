@@ -90,14 +90,12 @@ install_node_major() {
     rm -rf "$_tmpdir"
     exit 1
   fi
-  if [ -w "$_prefix" ] 2>/dev/null; then
-    install -d "$_prefix"
+  if install -d "$_prefix" 2>/dev/null; then
     cp -a "$_extracted/." "$_prefix/"
-  elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
-    sudo install -d "$_prefix"
+  elif command -v sudo >/dev/null 2>&1 && sudo -n install -d "$_prefix" 2>/dev/null; then
     sudo cp -a "$_extracted/." "$_prefix/"
   else
-    echo "error: cannot install Node to ${_prefix}: not writable and passwordless sudo unavailable" >&2
+    echo "error: cannot install Node to ${_prefix}: not creatable/writable and passwordless sudo unavailable" >&2
     rm -rf "$_tmpdir"
     exit 1
   fi
