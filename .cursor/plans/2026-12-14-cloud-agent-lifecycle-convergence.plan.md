@@ -1,0 +1,831 @@
+---
+name: Cloud Agent lifecycle convergence
+overview: "Byte-identical team-harness Cloud lifecycle + Layer-1 scripts across applicable consumers. Shipped 1.17.1 compare probe (PR #82); canonical 1.18.x removes auto PATH sourcing, merges Codenames PATH + portfolio sudo install, best-effort diagnostics. Explicit PATH via environment shell composition; CLOUD_AGENT_INSTALL_CMD wrappers only. Hosted baseline gate runs in parallel with canonical release; only Renovate and Resumes migrations require baseline evidence plus merged canonical SHA."
+todos:
+  - id: plan-review
+    content: "Plan-only PR — original node session probe backport plan review (superseded by convergence-plan-expansion)"
+    status: completed
+  - id: marketplace-probe
+    content: "PR (cursor-team-marketplace): cloud-agent-start compare + vitest probe + team-harness 1.17.1 — merged PR #82"
+    status: completed
+  - id: convergence-plan-expansion
+    content: "Plan-only PR — rename/expand plan for full Cloud Agent lifecycle convergence; do not implement"
+    status: completed
+  - id: hosted-baseline-gate
+    content: "Manual verification gate — Renovate + Resumes hosted baseline (provisioning vs PATH separate); evidence handoff per plan; no PR"
+    status: pending
+  - id: canonical-lifecycle-release
+    content: "PR (cursor-team-marketplace): canonical install/session-path/start + Layer-1 alignment tests, diagnostic isolation, skills/templates/docs, team-harness 1.18.0"
+    status: pending
+  - id: editorial-migration
+    content: "PR (editorial-workflow): re-vendor Layer-1, canonical start, exec sessionStart wrapper, blocking hook wait"
+    status: pending
+  - id: renovate-migration
+    content: "PR (renovate-workflow): Node 26 Cloud parity per baseline, canonical scripts as required, fix AGENTS/tests"
+    status: pending
+  - id: portfolio-migration
+    content: "PR (portfolio): byte-identical lifecycle trio + Layer-1; explicit session-path before start; drop forked install"
+    status: pending
+  - id: savepoints-migration
+    content: "PR (savepoints): canonical start only; remove session-path script; retain capture hooks"
+    status: pending
+  - id: savepoints-lite-migration
+    content: "PR (savepoints-lite): canonical start, Layer-1 re-vendor, exec sessionStart wrapper"
+    status: pending
+  - id: codenames-migration
+    content: "PR (codenames-ai-guesser): byte-identical lifecycle + Layer-1; thin install wrapper; migrate log/PATH markers in active docs/tests"
+    status: pending
+  - id: resumes-migration
+    content: "PR (resumes): canonical start + lifecycle per baseline; nested install wrapper; explicit PATH if required"
+    status: pending
+  - id: hosted-verification-gate
+    content: "Manual verification gate — per-repo hook execution + runtime smoke; evidence handoff per plan; no PR"
+    status: pending
+  - id: convergence-audit
+    content: "PR (cursor-team-marketplace): docs/cloud-agent-lifecycle-hosted-evidence.md + hash inventory + convergence checklist"
+    status: pending
+  - id: plan-closure
+    content: "Docs-only PR: verify merged PRs + hosted evidence doc; reconcile all frontmatter; # Shipped; archive plan"
+    status: pending
+isProject: false
+---
+
+# Cloud Agent lifecycle convergence
+
+## Plan evolution
+
+| Phase | Outcome |
+| ----- | ------- |
+| **Original scope** | Diagnostic compare line in portable `cloud-agent-start.sh` ([Codenames #678](https://github.com/multipliers-dev/codenames-ai-guesser/pull/678) structure) and byte-copy to portfolio/savepoints. |
+| **Shipped** | Slice **`marketplace-probe`** merged as [PR #82](https://github.com/multipliers-dev/cursor-team-marketplace/pull/82) — team-harness **1.17.1** (`cloud-agent-start` compare line, [`scripts/cloud-agent-start-probe.test.ts`](../../scripts/cloud-agent-start-probe.test.ts) matrix 1–11). |
+| **Investigation** | Cross-repo `origin/main` audit found lifecycle/Layer-1 forks (Codenames install/path/start, portfolio install sudo delta, editorial pre-wait ensure-hooks, renovate Node 26 vs lean Cloud wiring, 1.17.1 auto session-path sourcing, diagnostic/`set -eu` coupling). |
+| **Expanded objective** | **Full convergence** on **byte-identical shared infrastructure** vendored from team-harness — not identical `environment.json`, terminals, or install command strings. |
+
+**Supersedes (do not ship as written):** pending **`portfolio-sync` / `savepoints-sync`** 1.17.1-only byte-copy; **`downstream-plan-status`** slice (status recording moves to **`plan-closure`** only).
+
+---
+
+## Convergence acceptance criteria (final)
+
+- Every applicable **vendored** infrastructure script is **byte-identical** to the selected merged canonical team-harness release (**`canonical-lifecycle-release`** merge commit documented in **`convergence-audit`**).
+- **No unexplained** lifecycle or Layer-1 implementation forks remain in consumer repos.
+- Every Cloud-enabled Husky consumer uses **`sh scripts/cloud-agent-start.sh`** as `environment.json` `start` (PATH enabled via **explicit** leading `. scripts/cloud-agent-session-path.sh &&` where required — not inline ensure-hooks-only).
+- Consumers vendor **only** lifecycle scripts they require (install + session-path + start, or start-only).
+- **Required PATH correction** is explicit in `environment.json` / applicable terminals and covered by consumer config tests.
+- **Node provisioning** and **PATH correction** decided separately from baseline evidence: matching installed Node major does **not** exempt a repo from explicit PATH correction when session resolution is wrong.
+- **Every migrated repository** has hosted **hook execution** recorded as **verified**, **failed**, or **unverified** — convergence claims and normal **plan-closure** are blocked while any applicable repo remains **unverified** (failed may ship only with documented exception in the evidence doc).
+- **Diagnostic failures cannot prevent** mandatory hook readiness checks; hook readiness failures **propagate** start exit status.
+- Product-specific hooks (e.g. Savepoints capture), terminals, ports, and nested install commands **preserved**.
+- **No new** configuration variables beyond existing **`CLOUD_AGENT_INSTALL_CMD`** and **`CLOUD_AGENT_NODE_PREFIX`**.
+- Active documentation, bootstrap skills, templates, and tests reflect canonical architecture.
+- Tracked **[`docs/cloud-agent-lifecycle-hosted-evidence.md`](../../docs/cloud-agent-lifecycle-hosted-evidence.md)** (created in **`convergence-audit`**) is the durable hosted-evidence source; **`convergence-audit`** records script hashes, canonical release version + merge SHA, per-repo configuration, merged PR links, and per-repo hook execution outcomes; **unverified** rows must not be omitted.
+
+---
+
+## Canonical architecture (target — post `canonical-lifecycle-release`)
+
+### Node provisioning
+
+- Retain portable [`cloud-agent-install.sh`](../../plugins/team-harness/scripts/cloud-agent-install.sh) contract: **`CLOUD_AGENT_INSTALL_CMD`** or arguments; comment-aware **`.nvmrc` at `REPO_ROOT`** (not invocation cwd); dependency command with cwd **`REPO_ROOT`**; **`team-harness-cloud-node-path`** persist markers only.
+- **Incorporate** portfolio privileged install fallback (`sudo -n` / writable prefix) into canonical install.
+- **Preserve** **`CLOUD_AGENT_NODE_PREFIX`** (default `/usr/local`).
+- Dependency commands live in **thin wrappers** only (e.g. [`portfolio/scripts/cloud-agent-bootstrap-install.sh`](https://github.com/multipliers-dev/portfolio/blob/main/scripts/cloud-agent-bootstrap-install.sh) pattern).
+- **Do not** add custom provisioning where Cloud image already satisfies the repository Node requirement.
+
+### Session PATH correction
+
+- **Single algorithm:** Codenames-style reorder **`/usr/local/bin` first**, dedupe, **`hash -r`** in [`cloud-agent-session-path.sh`](../../plugins/team-harness/scripts/cloud-agent-session-path.sh).
+- **`cloud-agent-start.sh` does not source session-path.**
+- **Enable PATH** only via explicit shell composition:
+
+  ```text
+  . scripts/cloud-agent-session-path.sh && sh scripts/cloud-agent-start.sh
+  ```
+
+- **Do not** infer PATH from install-wrapper presence. **No** alternate PATH modes or new env vars.
+- Consumer tests: repos that **require PATH correction** (documented in migration PR from baseline or static wiring rules) → `start` (and applicable terminals) **must** source session-path; provisioning need does **not** imply PATH need and vice versa.
+- Composed startup **must fail closed**: if PATH correction is required and the session-path script is **missing**, **not executable**, or **exits non-zero**, the composed command returns **non-zero** and **`cloud-agent-start.sh` must not run**.
+
+### Session diagnostics and hook readiness
+
+- **`cloud-agent-start.sh`** for every Cloud-enabled Husky consumer (final config — no inline-only ensure-hooks wait).
+- **Retain** 1.17.1 compare semantics (outcome table below); log **`${HOME}/.cursor/team-harness-cloud-node-path.log`** append-only (**no tee**).
+- **Exec-daemon WARN** (ported from Codenames fork; **not** in shipped team-harness 1.17.1) when `node` resolves under `exec-daemon` after start runs — introduced in **`canonical-lifecycle-release`**, covered by **D15**.
+- **Best-effort diagnostics** isolated from mandatory **`ENSURE_HOOKS_MODE=wait`** ensure-hooks tail; logging/`mkdir`/compare failures **must not** skip ensure-hooks.
+- Start **exit status** follows ensure-hooks failure when hooks fail.
+
+### Layer-1 hooks
+
+- Byte-identical: `ensure-hooks.sh`, `prepare-git-hooks.sh`, `verify-git-hooks.sh`, `husky-shim-repair.sh`, `session-ensure-git-hooks.sh`.
+- **Standard** `.cursor/hooks/ensure-git-hooks.sh`:
+
+  ```sh
+  #!/usr/bin/env sh
+  exec sh "$(git rev-parse --show-toplevel 2>/dev/null)/scripts/session-ensure-git-hooks.sh" "$@"
+  ```
+
+- Remove duplicate full session-ensure copies from `.cursor/hooks/` where present.
+
+### Versioning note (1.17.1 → 1.18.0)
+
+| Release | Contract |
+| ------- | -------- |
+| **1.17.1 (shipped)** | `cloud-agent-start.sh` sources session-path internally; compare line shipped. |
+| **1.18.0 (this plan)** | **Breaking consumer wiring:** start no longer sources session-path; PATH + strong reorder session-path; install sudo merge; diagnostic isolation. Consumers migrate **atomically** (scripts + `environment.json` + tests + docs) to **one** canonical release tag. |
+
+Evaluate **1.18.0** (not patch) in **`canonical-lifecycle-release`** because start wiring contract changes.
+
+---
+
+## Node compare semantics (authoritative — shipped 1.17.1, preserved in 1.18.x)
+
+[Codenames #678](https://github.com/multipliers-dev/codenames-ai-guesser/pull/678) is **illustrative structure** only. **This plan’s portable outcome table, precedence, stable labels, log contract, and `[UNPINNED]` semantics override Codenames** where they differ.
+
+**Precedence:** resolve **actual** readiness first. Compare outcomes are **diagnostic only** — they do not change start exit status except via ensure-hooks (version skew alone does not fail start).
+
+| Outcome | When |
+| -------- | ----- |
+| `[INDETERMINATE]` | `node` **not** on PATH, **`node -v` unparseable**, **or** `.nvmrc` **exists** but pin is empty / comment-only / non-numeric — including unpinned repos with no establishable actual |
+| `[UNPINNED]` | **No** `.nvmrc` at `REPO_ROOT` **and** actual runtime **established** (`node` found, major parsed from `node -v`) — no major comparison |
+| `[OK]` | Numeric pin at `REPO_ROOT`; actual major parses; majors **equal** (patch/minor drift allowed) |
+| `[MISMATCH]` | Numeric pin; actual major parses; majors **differ** |
+
+### `.nvmrc` resolution and parsing (install + start)
+
+- **Repository root:** both **`cloud-agent-install.sh`** and **`cloud-agent-start.sh`** resolve the pin from **`"$REPO_ROOT/.nvmrc"`** (derive `REPO_ROOT` the same way start does today from script location — **not** invocation `cwd`). Preserve existing comment-aware semantics (first non-comment, non-empty line; `v` strip; numeric major) and install enforcement rules.
+- **Compare path:** read `"$REPO_ROOT/.nvmrc"`; **never `exit 1`** on invalid/missing pins in start — map to labels and tags below.
+- **Dependency install cwd:** when `CLOUD_AGENT_INSTALL_CMD` (or wrapper arguments) runs, execute it with **working directory `REPO_ROOT`** so repo-local installs remain correct even if the install script was invoked from outside the tree.
+- **No** new shared parsing module (inline helpers per script only unless merged in implementation PR).
+
+### Stable labels (behavioural tests)
+
+| Case | Expected major fragment | Tag |
+| ---- | ------------------------ | --- |
+| No file, actual ready | `unpinned (no .nvmrc)` | `[UNPINNED]` |
+| No file, actual not ready | `unpinned (no .nvmrc)` | `[INDETERMINATE]` |
+| Empty / comment-only file | `unavailable (.nvmrc empty)` | `[INDETERMINATE]` |
+| Invalid pin (e.g. `lts`) | `unavailable (.nvmrc invalid:` | `[INDETERMINATE]` |
+
+### Log and platform invariants
+
+- **Preserve** existing append log fields: `=== cloud-agent-start … ===`, `PATH=`, `node=` / `node -v` or `node=not found`; add compare line inside the same append block.
+- Log path: **`${HOME}/.cursor/team-harness-cloud-node-path.log`** append-only (**no tee**).
+- **`#!/usr/bin/env sh`**, `set -eu` — POSIX `sh` only; no `BASH_ENV`.
+- **Hook readiness:** blocking `ensure-hooks` wait (default 120s) unchanged; tests stub `ensure-hooks.sh` and absent agent-hooks socket so CI does not block.
+- **1.18.x:** **introduce** exec-daemon WARN in canonical start (Codenames-origin behaviour; diagnostic only — **D15**).
+
+Log line shape:
+
+```text
+Node: expected major=<…>, actual=v<full>, binary=<…> [OK|MISMATCH|UNPINNED|INDETERMINATE]
+```
+
+```mermaid
+flowchart TD
+  pathPrep[Optional explicit session PATH]
+  actual[Resolve node_path and node_ver]
+  actualReady{Actual ready?}
+  indet["[INDETERMINATE]"]
+  readNvmrc[Read REPO_ROOT/.nvmrc]
+  noFile[No file]
+  unpinned["[UNPINNED]"]
+  badPin[Empty or invalid pin]
+  pinned[Numeric major]
+  compare["[OK] or [MISMATCH]"]
+  pathPrep --> actual --> actualReady
+  actualReady -->|no| indet
+  actualReady -->|yes| readNvmrc
+  readNvmrc --> noFile --> unpinned
+  readNvmrc --> badPin --> indet
+  readNvmrc --> pinned --> compare
+```
+
+---
+
+## Manual gate evidence handoff
+
+Gitignored operator notes (e.g. under `.agent-runs/`) are **supplementary** only — **independent agents must not depend on gitignored paths** as the sole source of truth.
+
+| Gate | Operator produces | Migration / audit agents consume |
+| ---- | ------------------- | -------------------------------- |
+| **`hosted-baseline-gate`** | Verdict blocks for **Renovate** and **Resumes** only: observed `node -v`, `command -v node`, PATH order, **provisioning verdict** (custom install required: yes/no), **PATH correction verdict** (explicit session-path required: yes/no) with rationale. Paste into operator chat when invoking **`renovate-migration`** / **`resumes-migration`**. | Migration agent **must** receive the pasted baseline block in the **user prompt**; migration PR body **must** preserve the same block under `## Hosted baseline evidence`. **Do not** require the tracked evidence doc (created later in **`convergence-audit`**) as a migration prerequisite. |
+| **`hosted-verification-gate`** | Per **migrated repository** table: promoted Build id/date, compare log excerpt, PATH in agent shell + applicable terminals, **hook execution** outcome (`verified` / `failed` / `unverified`) with reproduction notes. | Operator paste when invoking **`convergence-audit`**; audit author copies into tracked doc. |
+| **Durable record** | — | **`convergence-audit`** PR adds/updates [`docs/cloud-agent-lifecycle-hosted-evidence.md`](../../docs/cloud-agent-lifecycle-hosted-evidence.md) on `main` with baseline subsections + per-repo verification rows (hook status required). **`plan-closure`** reads this file on `main`; no separate status-only PR. |
+
+**Provisioning vs PATH (baseline columns):** record **available** runtime (Build/session), **resolved** binary after optional PATH correction, pin/engines expectation, then **separate** yes/no for custom **install** and for explicit **session-path** — e.g. matching Node 26 on disk with wrong precedence still requires PATH correction only.
+
+---
+
+## Consumer migration contract (all `*-migration` slices)
+
+Each consumer implementation PR must include in the description:
+
+1. **Canonical provenance:** team-harness **`canonical-lifecycle-release`** merge commit SHA (and release tag, e.g. **1.18.0**).
+2. **Byte identity:** `cmp` (or equivalent test) for every vendored Layer-1 script + applicable lifecycle script against that SHA.
+3. **Layer-1 set:** `ensure-hooks.sh`, `prepare-git-hooks.sh`, `verify-git-hooks.sh`, `husky-shim-repair.sh`, `session-ensure-git-hooks.sh` when Cloud Husky applies.
+4. **sessionStart:** `.cursor/hooks/ensure-git-hooks.sh` is **exec-only** wrapper to `scripts/session-ensure-git-hooks.sh` (no duplicate full implementation under `.cursor/hooks/`).
+5. **Repository verification:** run the repo’s documented check recipe (minimum commands listed per slice).
+6. **`## Hosted baseline evidence`** (Renovate and Resumes only): full operator baseline paste block (same text as supplied in the migration agent prompt). The tracked evidence doc is a **later** durable copy in **`convergence-audit`**, not an input to opening the migration PR.
+
+---
+
+## Migration safety
+
+### Codenames legacy references (active — migrate in `codenames-migration`)
+
+| Area | Legacy | Target |
+| ---- | ------ | ------ |
+| Install persist | `codenames-cloud-node-path`, `/etc/profile.d/codenames-cloud-node.sh`, `/usr/local/etc/codenames-cloud-node-path.sh` | `team-harness-cloud-node-path` markers |
+| Session log | `${TMPDIR}/codenames-cloud-node-session.log`, `tee` | `~/.cursor/team-harness-cloud-node-path.log` append |
+| Tests | `cloud-agent-environment.test.ts`, `cloud-agent-hooks.test.ts` | Canonical paths + compare contract |
+| AGENTS.md | TMPDIR log path | Canonical log path |
+| **Archived plans** | e.g. premium-setup smoke TMPDIR log | **Do not rewrite** — historical only |
+
+### Stale persisted PATH on Cloud VMs
+
+- Install migration may leave **old profile.d blocks** (`codenames-*` or duplicate `team-harness-*`). Canonical install should **idempotently** manage `team-harness-cloud-node-path` blocks only.
+- Operator: after consumer merge, **promote new environment Build**; document in PR if one-time manual cleanup of obsolete profile snippets is needed (do not auto-delete unknown blocks in scripts without explicit acceptance).
+
+### Unrelated configuration
+
+- Preserve Codenames **terminals**, **ports**, Savepoints **capture hooks**, resumes **site** install command strings.
+
+### Build vs session
+
+- **Do not assume** Build provisioning guarantees session `command -v node` — verify in **start log** and **hosted gates** (independent agent shell + applicable terminals).
+
+---
+
+## Recommended execution authority
+
+| Slice | Recommended authority | Agent instruction |
+| ----- | --------------------- | ----------------- |
+| convergence-plan-expansion | Plan-only PR | Do not implement product code. Stop after opening the PR. |
+| hosted-baseline-gate | Manual verification gate | No commit/PR/tracked edits. Report verdict; stop. |
+| canonical-lifecycle-release | Open PR only | Implement, open PR, **stop** — do not merge; mark todo completed in same PR. |
+| editorial-migration | Open PR only | Implement in editorial-workflow; **stop** — do not edit plan file; do not merge. |
+| renovate-migration | Open PR only | Implement in renovate-workflow; **stop** — do not edit plan file; do not merge. |
+| portfolio-migration | Open PR only | Implement in portfolio; **stop** — do not edit plan file; do not merge. |
+| savepoints-migration | Open PR only | Implement in savepoints; **stop** — do not edit plan file; do not merge. |
+| savepoints-lite-migration | Open PR only | Implement in savepoints-lite; **stop** — do not edit plan file; do not merge. |
+| codenames-migration | Open PR only | Implement in codenames-ai-guesser; **stop** — do not edit plan file; do not merge. |
+| resumes-migration | Open PR only | Implement in resumes; **stop** — do not edit plan file; do not merge. |
+| hosted-verification-gate | Manual verification gate | No commit/PR/tracked edits. Report verdict; stop. |
+| convergence-audit | Open PR only | Marketplace docs/checklist PR; stop. |
+| plan-closure | Open PR only | Docs-only archive PR; reconcile all todos + merged PR links; stop. |
+
+Repo default: **Open PR only**. Cross-repo migration slices **do not** update plan frontmatter (except **`canonical-lifecycle-release`** and **`convergence-audit`** / **`plan-closure`** in marketplace).
+
+## Repository topology
+
+Multi-slice plans stack **execution order**, not Git branches. Integration branch: **`main`**.
+
+**Independence:** **`hosted-baseline-gate`** and **`canonical-lifecycle-release`** may proceed **in parallel** after **`convergence-plan-expansion`** (neither blocks the other).
+
+**Parallel consumer migrations** (after **`canonical-lifecycle-release`** merges): **`editorial-migration`**, **`portfolio-migration`**, **`savepoints-migration`**, **`savepoints-lite-migration`**, **`codenames-migration`**.
+
+**Gated consumers:** **`renovate-migration`** and **`resumes-migration`** require **(a)** merged **`canonical-lifecycle-release`** and **(b)** valid **operator-provided baseline paste** in the migration prompt (copied into the PR body). Baseline gate work may overlap canonical work. **`hosted-baseline-gate` frontmatter may remain `pending`** while those migrations proceed — see **Gate execution readiness vs frontmatter**.
+
+```mermaid
+flowchart TD
+  shipped[1.17.1 shipped PR 82]
+  plan[convergence-plan-expansion]
+  base[hosted-baseline-gate]
+  canon[canonical-lifecycle-release 1.18.0]
+  par[Parallel migrations editorial portfolio savepoints savepoints-lite codenames]
+  gated[renovate resumes migrations]
+  host[hosted-verification-gate]
+  audit[convergence-audit evidence doc]
+  close[plan-closure archive]
+  shipped --> plan
+  plan --> base
+  plan --> canon
+  canon --> par
+  canon --> gated
+  base --> gated
+  par --> host
+  gated --> host
+  host --> audit --> close
+```
+
+---
+
+## Behavioural regression matrices
+
+### Install (`canonical-lifecycle-release` + consumer install tests)
+
+| ID | Case | Assert |
+| -- | ------ | ------ |
+| I1 | PATH major matches `.nvmrc` | Skips tarball install; runs `CLOUD_AGENT_INSTALL_CMD` |
+| I2 | PATH major mismatch | Installs latest `v${major}.x` under prefix |
+| I3 | `.nvmrc` comment-aware / invalid | Enforce/install path matches existing contract |
+| I4 | Prefix writable | Direct `cp` into prefix |
+| I5 | Prefix not writable, `sudo -n` | Privileged install succeeds |
+| I6 | Prefix not writable, no sudo | Clear failure; non-zero exit |
+| I7 | Missing `CLOUD_AGENT_INSTALL_CMD` | Clear failure |
+| I8 | Wrapper `npm ci` / resumes nested cmd | Declared command executes |
+| I9 | Persisted PATH snippets | `team-harness-cloud-node-path` markers written idempotently |
+| I10 | Legacy `codenames-*` block coexistence | Documented migration behaviour (test or runbook note) |
+| I11 | Install outside repo root | Pinned tree; invoke install with `cwd` outside `REPO_ROOT` | Reads pin from `REPO_ROOT/.nvmrc` (not cwd); `CLOUD_AGENT_INSTALL_CMD` runs with working directory **`REPO_ROOT`** |
+
+### Session PATH
+
+| ID | Case | Assert |
+| -- | ------ | ------ |
+| P1 | Explicit source before start | `/usr/local/bin` first; deduped |
+| P2 | Start invoked alone (intentional unpinned / no correction) | Start does **not** reorder PATH internally; diagnostics+hooks run |
+| P3 | `/usr/local/bin` later on PATH | After source, `/usr/local/bin` wins |
+| P4 | Repeated sourcing | Idempotent order |
+| P5 | `hash -r` | Command hash invalidated (behavioural or documented) |
+| P6 | Required correction: session-path **missing** | Composed `. scripts/cloud-agent-session-path.sh && sh scripts/cloud-agent-start.sh` exits **non-zero**; **start not executed** |
+| P7 | Required correction: session-path **exits non-zero** | Composed command exits **non-zero**; start not executed |
+| P8 | Required correction: session-path **not executable** / unreadable | Composed command exits **non-zero**; start not executed |
+| P9 | Optional correction omitted (repo does not require PATH) | `sh scripts/cloud-agent-start.sh` alone succeeds (exit 0 when hooks stub OK) |
+| P10 | `CLOUD_AGENT_NODE_PREFIX` | Non-default prefix honoured in session-path |
+
+Consumer **`environment.json` / terminal** contract tests must assert P6–P8 for repos that declare required PATH correction (C1).
+
+### Diagnostics and hook readiness (compare matrix D1–D11 + extensions)
+
+All D1–D11 cases: **behavioural** (isolated temp repo, stub session-path + `ensure-hooks.sh`, controlled `PATH`/`HOME`, read log, assert **exit 0** from **start alone** unless ensure-hooks fails in a dedicated hook test). **No** static “source contains compare formatter” as the only proof.
+
+| ID | Case | Setup | Assert |
+| -- | ------ | ------- | ------ |
+| D1 | Patch drift OK | `REPO_ROOT/.nvmrc` `26`, fake `v26.15.0` | `[OK]` |
+| D2 | Major mismatch | pin `26`, fake `v22.24.0` | `[MISMATCH]`; exit 0 |
+| D3 | Missing node (pinned) | pin `26`, no `node` | `[INDETERMINATE]`; `binary=missing` |
+| D4 | Missing node (unpinned) | no `.nvmrc`, no `node` | `[INDETERMINATE]`; **not** `[UNPINNED]` |
+| D5 | Unparseable actual | pin or unpinned; fake `node` emits garbage | `[INDETERMINATE]` |
+| D6 | Unpinned + actual ready | no `.nvmrc`, fake `v22.0.0` | `[UNPINNED]`; `unpinned (no .nvmrc)` |
+| D7 | Empty `.nvmrc` | empty file, fake node | `.nvmrc empty`; `[INDETERMINATE]` |
+| D8 | Invalid `.nvmrc` | `lts`, fake node | `.nvmrc invalid`; `[INDETERMINATE]` |
+| D9 | Comment-aware pin | `# pin\n26`, fake `v26.1.0` | `[OK]` |
+| D10 | Outside repo root | pinned tree; `cwd` outside; fake node | `[OK]`; uses `scripts/..` root |
+| D11 | Hook enforcement | read/start contract test | `ENSURE_HOOKS_MODE=wait`, `ENSURE_HOOKS_START_WAIT_SECS:-120`, invokes `ensure-hooks.sh` — unchanged |
+
+**Harness notes (marketplace):** stub `cloud-agent-session-path.sh` (`:`) so `/usr/local/bin` does not shadow fake nodes; set `CURSOR_AGENT_SOCKET` to nonexistent path; stub `ensure-hooks.sh` `exit 0`.
+
+| ID | Case | Assert |
+| -- | ------ | ------ |
+| D12 | `node -v` fails once | `[INDETERMINATE]`; ensure-hooks still runs; exit from hooks |
+| D13 | Unwritable log / `mkdir` failure | ensure-hooks still runs |
+| D14 | ensure-hooks failure | Start exits non-zero |
+| D15 | exec-daemon `node` when start runs | **New in 1.18.x** (Codenames-origin): WARN on stderr when resolved `node` path contains `exec-daemon`; log contains probe |
+| D16 | Start without PATH source | No PATH reorder in start; compare still emitted per D1–D10 when node resolvable |
+
+### Consumer configuration
+
+| ID | Case | Assert |
+| -- | ------ | ------ |
+| C1 | Repo requires PATH correction | `start` (and applicable terminals) include session-path source; P6–P8 enforced |
+| C2 | Unpinned repo | `start` is `sh scripts/cloud-agent-start.sh` only |
+| C3 | Vendored script hashes | `cmp` vs canonical merge SHA |
+| C4 | sessionStart hook | Exec wrapper only |
+| C5 | Renovate | No test forbidding `cloud-agent` in `start` |
+| C6 | Product hooks | Savepoints capture hooks unchanged |
+
+---
+
+## Gate execution readiness vs frontmatter
+
+Manual gates serve two distinct purposes:
+
+| Concern | Rule |
+| ------- | ---- |
+| **Execution readiness** | **`renovate-migration`** / **`resumes-migration`** may start when **`canonical-lifecycle-release`** is merged **and** the operator pasted baseline block is present in the migration agent prompt (and will be copied into the PR). This does **not** require `hosted-baseline-gate` frontmatter `completed`. |
+| **Frontmatter bookkeeping** | `hosted-baseline-gate` and `hosted-verification-gate` todos are marked `completed` in **`plan-closure`** (with evidence summarized in the tracked doc produced by **`convergence-audit`**) — not as a prerequisite for opening gated migration PRs. |
+
+---
+
+## Slice — convergence-plan-expansion
+
+**Recommended authority:** Plan-only PR
+
+**Rationale:** Capture full convergence objective and merge-safe slice graph in one active plan without a successor plan file; supersede 1.17.1-only consumer byte-copy instructions.
+
+**Agent instruction:** Do not implement product slices. Stop after opening the PR.
+
+**Goal:** Rename plan to this file; expand scope per convergence investigations; cancel superseded downstream-byte-copy-only instructions.
+
+**Acceptance:** `npm run validate:plans` pass; mark `convergence-plan-expansion` `completed` in this PR.
+
+---
+
+## Slice — hosted-baseline-gate
+
+**Recommended authority:** Manual verification gate
+
+**Rationale:** Renovate and Resumes **install vs PATH** decisions cannot be inferred from static config; baseline collection may run in parallel with **`canonical-lifecycle-release`**. Execution readiness is operator paste + merged canonical — not frontmatter status.
+
+**Agent instruction:** Do not commit or open a PR. Produce operator paste blocks per **Manual gate evidence handoff**; optional gitignored detail. Stop after verdict.
+
+**Repositories:** `multipliers-dev/renovate-workflow`, `mastermichaelt/resumes` (read-only Cloud observation)
+
+**Goal:** For each repo, record **available** runtime, **resolved** binary, pin/engines expectation, separate **custom install required** and **explicit session-path required** verdicts with observed evidence.
+
+**Acceptance:**
+
+- Verdict blocks suitable to paste into **`renovate-migration`** / **`resumes-migration`** agent prompts and PR `## Hosted baseline evidence` sections.
+- Explicit **assumption vs observed** labelling; do not equate major mismatch with install requirement without evidence.
+- Frontmatter `hosted-baseline-gate` → `completed` only in **`plan-closure`** after baseline content is copied into the tracked evidence doc from migration PR bodies and/or operator notes (bookkeeping; not a migration opener).
+
+---
+
+## Slice — canonical-lifecycle-release
+
+**Recommended authority:** Open PR only
+
+**Rationale:** Single canonical release avoids repeated consumer migrations; breaks 1.17.1 auto session-path contract deliberately with atomic consumer wiring.
+
+**Agent instruction:** Do not merge. Stop after opening the PR. Mark `canonical-lifecycle-release` completed in plan frontmatter in this PR.
+
+**Prerequisite:** `marketplace-probe` merged (done).
+
+**Goal:** Single canonical team-harness release (**target 1.18.0**) implementing architecture above; expand Vitest matrices (install, PATH, diagnostic isolation); update [`cloud-hooks-bootstrap`](../../plugins/team-harness/skills/cloud-hooks-bootstrap/SKILL.md), [`repo-bootstrap`](../../plugins/team-harness/skills/repo-bootstrap/SKILL.md) template, README, versioning; document 1.17.1 → 1.18.0 consumer migration.
+
+**Acceptance:**
+
+- `cloud-agent-start.sh` does **not** source session-path; diagnostics best-effort; compare semantics preserved; **port Codenames exec-daemon WARN** (not in 1.17.1); unified log path; **D15** passes.
+- `cloud-agent-session-path.sh` uses Codenames reorder-first algorithm (replaces 1.17.1 prepend-only behaviour).
+- `cloud-agent-install.sh` includes portfolio sudo fallback; unified persist markers; **`REPO_ROOT/.nvmrc`** + install cwd **`REPO_ROOT`** per parsing contract above.
+- Matrices I* (through **I11**), P1–P10, D1–D16 documented in PR; D1–D11 match table above.
+- `npm test`; `sh scripts/check.sh`; `npm run validate:plans` when plan touched later.
+- Mark `canonical-lifecycle-release` `completed` in plan frontmatter **in this PR**.
+
+---
+
+## Slice — editorial-migration
+
+**Recommended authority:** Open PR only
+
+**Rationale:** Editorial carries the most outdated Layer-1 ensure-hooks/prepare behaviour; highest drift risk for silent hook skips.
+
+**Agent instruction:** Do not merge. Stop after opening the PR. Do not edit the plan file.
+
+**Prerequisite:** `canonical-lifecycle-release` merged.
+
+**Required repositories:** `multipliers-dev/editorial-workflow` (write); marketplace read-only at release tag/SHA.
+
+**Goal:** Re-vendor Layer-1 == canonical; `environment.json` `start`: `sh scripts/cloud-agent-start.sh`; exec sessionStart wrapper; remove outdated ensure-hooks/prepare.
+
+**Acceptance:** Satisfies **Consumer migration contract**; Layer-1 + start byte-identical at canonical SHA; P9; D11; `npm test` + `npm run typecheck`.
+
+---
+
+## Slice — renovate-migration
+
+**Recommended authority:** Open PR only
+
+**Rationale:** Node 26 adoption left Cloud lean wiring, stale AGENTS guidance, and tests forbidding lifecycle scripts — must reconcile with baseline-backed canonical adoption.
+
+**Agent instruction:** Do not merge. Stop after opening the PR. Do not edit the plan file.
+
+**Prerequisites:** `canonical-lifecycle-release` merged; **operator baseline paste** in migration agent prompt (not tracked evidence doc; `hosted-baseline-gate` frontmatter may still be `pending`).
+
+**Goal:** Node **26** parity across local/CI/Cloud per baseline; byte-copy required lifecycle scripts at canonical SHA; thin bootstrap with `npm ci`; explicit PATH in `start` **only if** baseline requires PATH correction; install script **only if** baseline requires provisioning; fix AGENTS.md; remove obsolete anti-`cloud-agent` test assertions; config tests include P6–P8 when PATH required.
+
+**Acceptance:** **Consumer migration contract** + `## Hosted baseline evidence`; separate install vs PATH vendoring documented with baseline citation; `npm test` + `npm run typecheck`.
+
+---
+
+## Slice — portfolio-migration
+
+**Recommended authority:** Open PR only
+
+**Rationale:** Supersedes deferred 1.17.1 start byte-copy; portfolio forked install/session-path deltas must converge once sudo fallback is upstream.
+
+**Agent instruction:** Do not merge. Stop after opening the PR. Do not edit the plan file.
+
+**Prerequisite:** `canonical-lifecycle-release` merged.
+
+**Supersedes:** former **`portfolio-sync`** (1.17.1 start-only byte-copy).
+
+**Goal:** Byte-identical lifecycle trio + Layer-1; keep bootstrap wrapper; `start` → `. scripts/cloud-agent-session-path.sh && sh scripts/cloud-agent-start.sh`; exec sessionStart hook; drop forked install body.
+
+**Acceptance:** **Consumer migration contract**; lifecycle trio + Layer-1 `cmp` vs canonical SHA; extend [`tests/cloud-agent-hooks.test.ts`](https://github.com/multipliers-dev/portfolio/blob/main/tests/cloud-agent-hooks.test.ts) for C1/C3/C4 and P1/P6–P8; `npm test`, `npm run lint`, `npm run typecheck`.
+
+---
+
+## Slice — savepoints-migration
+
+**Recommended authority:** Open PR only
+
+**Rationale:** Savepoints needs canonical compare+hook start only; session-path and custom install are unnecessary on image Node.
+
+**Agent instruction:** Do not merge. Stop after opening the PR. Do not edit the plan file.
+
+**Prerequisite:** `canonical-lifecycle-release` merged.
+
+**Supersedes:** former **`savepoints-sync`** (1.17.1 byte-copy).
+
+**Goal:** Vendor canonical **start only**; remove `cloud-agent-session-path.sh`; `environment.json` `start`: `sh scripts/cloud-agent-start.sh`; reconcile [`scripts/git-hooks.test.ts`](https://github.com/multipliers-dev/savepoints/blob/main/scripts/git-hooks.test.ts); preserve capture hooks.
+
+**Acceptance:** **Consumer migration contract**; start-only byte identity; behavioural D4/D6 minimum + D11; `npm test` + `npm run verify`; C2/C3/C4/C6; P9.
+
+---
+
+## Slice — savepoints-lite-migration
+
+**Recommended authority:** Open PR only
+
+**Rationale:** Package hub still uses inline ensure-hooks-only `start` and Layer-1 drift relative to canonical team-harness.
+
+**Agent instruction:** Do not merge. Stop after opening the PR. Do not edit the plan file.
+
+**Prerequisite:** `canonical-lifecycle-release` merged.
+
+**Goal:** Canonical start; Layer-1 == canonical; exec sessionStart wrapper; replace inline ensure-hooks-only `start`.
+
+**Acceptance:** **Consumer migration contract**; Layer-1 + start byte identity; `npm test` + `npm run verify`; C2/C3/C4; P9; D11.
+
+---
+
+## Slice — codenames-migration
+
+**Recommended authority:** Open PR only
+
+**Rationale:** Codenames is the largest lifecycle fork (install/PATH/start/log markers); behaviour must move upstream into canonical scripts with thin wrappers retained.
+
+**Agent instruction:** Do not merge. Stop after opening the PR. Do not edit the plan file.
+
+**Prerequisite:** `canonical-lifecycle-release` merged.
+
+**Goal:** Replace forked lifecycle scripts with byte-identical canonical; add `cloud-agent-bootstrap-install.sh` with `CLOUD_AGENT_INSTALL_CMD=npm ci`; explicit PATH in `start` + dev terminal; migrate active tests/docs off codenames log/PATH markers; **preserve** terminals/ports; **do not edit** archived plans.
+
+**Acceptance:** **Consumer migration contract**; full lifecycle + Layer-1 byte identity; environment/hooks tests for canonical log, C1/C3/C4/C6, P1/P6–P8, D1–D11 as applicable; `npm test` + `npm run typecheck` (+ repo CI profile if documented).
+
+---
+
+## Slice — resumes-migration
+
+**Recommended authority:** Open PR only
+
+**Rationale:** Resumes mixes Node 24 pin with engines floor and nested site install; Cloud provisioning must follow hosted baseline, not assumptions.
+
+**Agent instruction:** Do not merge. Stop after opening the PR. Do not edit the plan file.
+
+**Prerequisites:** `canonical-lifecycle-release` merged; **operator baseline paste** in migration agent prompt (same rules as renovate).
+
+**Goal:** Nested install wrapper; canonical start; vendoring install and/or session-path **independently** per baseline; CI Node 24 pin documented; Cloud wiring per evidence; extend cloud-agent-hooks tests.
+
+**Acceptance:** **Consumer migration contract** + `## Hosted baseline evidence`; preserves site install command; P6–P8 when PATH required; `npm run verify:git-hooks` / cloud-agent tests per AGENTS.md recipe.
+
+---
+
+## Slice — hosted-verification-gate
+
+**Recommended authority:** Manual verification gate
+
+**Rationale:** Build success and static tests do not prove session executable resolution, terminal PATH, or real hook execution across migrated repos.
+
+**Agent instruction:** Do not commit or open a PR. Write gitignored operator report; stop after verdict.
+
+**Prerequisite:** All applicable `*-migration` slices **merged** (or explicitly cancelled with documented exception in audit).
+
+**Acceptance:** Per **migrated repository** row (editorial, portfolio, savepoints, savepoints-lite, codenames, renovate, resumes — each applicable): hook execution **verified** / **failed** / **unverified**; no convergence claim while any applicable repo is **unverified**. Operator paste per **Manual gate evidence handoff**.
+
+**Operator responsibilities:**
+
+- Promote environment **Build** per migrated repo.
+- Fresh Cloud session: resolved `node`, compare line, PATH, exec-daemon WARN.
+- Exercise **independent** agent command and applicable **terminals** (e.g. Codenames dev terminal).
+- Confirm **actual hook execution** per repo (not only readiness logs / fast commits).
+- Produce per-repo table for **`convergence-audit`** author (paste); optional gitignored detail.
+
+---
+
+## Slice — convergence-audit
+
+**Recommended authority:** Open PR only
+
+**Rationale:** Final convergence claim requires a durable hash inventory and explicit separation of verified vs unverified hosted behaviour.
+
+**Agent instruction:** Do not merge. Stop after opening the PR. Mark `convergence-audit` `completed` in plan frontmatter in this PR.
+
+**Prerequisite:** Applicable consumer migrations **merged** to `main`; operator verification paste available from **`hosted-verification-gate`**.
+
+**Goal:** Add/update [`docs/cloud-agent-lifecycle-hosted-evidence.md`](../../docs/cloud-agent-lifecycle-hosted-evidence.md) (baseline + per-repo verification, hook column required) + convergence checklist: script SHA table vs canonical merge commit, configuration summary, merged PR links.
+
+**Acceptance:** Evidence doc on `main`; every applicable repo has hook outcome **verified**, **failed**, or **unverified** (none omitted); checklist satisfies convergence criteria except archive; mark `convergence-audit` completed in this PR.
+
+---
+
+## Slice — plan-closure
+
+**Recommended authority:** Open PR only
+
+**Rationale:** Archive active plan after shipped work; consolidate downstream PR links (replaces separate downstream-plan-status slice).
+
+**Agent instruction:** Do not merge. Stop after opening the docs-only archive PR.
+
+**Prerequisites (verify, do not require pre-completed frontmatter):**
+
+- **`canonical-lifecycle-release`** and every applicable **`*-migration`** implementation PR **merged** to `main` (or `cancelled` with documented exception in evidence doc).
+- [`docs/cloud-agent-lifecycle-hosted-evidence.md`](../../docs/cloud-agent-lifecycle-hosted-evidence.md) on `main` (from merged **`convergence-audit`**) with baseline + per-repo hook rows — **no applicable repo `unverified`** for a normal closure (failed requires documented waiver).
+
+**Deliverables (single docs-only PR):**
+
+- `# Shipped` — merged PRs only (include PR #82 / 1.17.1).
+- **Reconcile all frontmatter** in this PR: mark completed migrations, gates, and **`convergence-audit`** with merged PR URLs in todo `content` or `# Shipped` (no separate status-only PR).
+- Move to [`.cursor/plans/archive/2026-12-14-cloud-agent-lifecycle-convergence.plan.md`](archive/2026-12-14-cloud-agent-lifecycle-convergence.plan.md).
+- Mark `plan-closure` `completed`.
+
+**Acceptance:** `gh pr view` confirms cited merges; evidence doc satisfies hook-per-repo rule; archived plan passes `npm run validate:plans`.
+
+---
+
+## Agent prompts (copy/paste for Cursor)
+
+*(Slice **`convergence-plan-expansion`** is **completed** on PR #83 — no executor prompt.)*
+
+### hosted-baseline-gate
+
+```text
+@.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
+
+Execute hosted-baseline-gate only. May run in parallel with canonical-lifecycle-release. Produce paste blocks for later migration prompts; do not open migration PRs from this gate session.
+
+Authority: Manual verification gate — do not commit or open a PR; optional gitignored notes only; stop after operator paste blocks are ready.
+
+Topology: n/a (no PR).
+
+Deliverables: per-repo paste blocks for Renovate and Resumes (provisioning required yes/no; PATH correction required yes/no; observed node/path evidence) per Manual gate evidence handoff.
+
+Verification: operator Cloud observation; label assumptions vs observations; do not require custom install merely from pin mismatch without runtime evidence.
+```
+
+### canonical-lifecycle-release
+
+```text
+@.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
+
+Implement slice canonical-lifecycle-release only. Do not start consumer migrations or plan-closure. Does not require hosted-baseline-gate.
+
+Authority: Open PR only — implement and open the PR; do not merge; stop after PR is open.
+
+Topology: start from latest origin/main; branch represents only this slice; PR base must be main.
+
+Deliverables: team-harness 1.18.0 per plan Canonical architecture; Vitest I* through I11, P1–P10, D1–D16 (include new D15 exec-daemon WARN from Codenames); REPO_ROOT install .nvmrc + install cwd; bootstrap skills + repo-bootstrap template; 1.17.1→1.18.0 migration note; record merge SHA for consumer contract; mark canonical-lifecycle-release completed in plan frontmatter in this PR.
+
+Verification: npm test; sh scripts/check.sh; npm run validate:plans if plan edited in same PR.
+```
+
+### editorial-migration
+
+```text
+@multipliers-dev/cursor-team-marketplace/.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
+
+Implement editorial-migration only in editorial-workflow. Prerequisite: canonical-lifecycle-release merged (document SHA in PR). Do not edit the plan file.
+
+Authority: Open PR only — open PR; do not merge; stop after PR is open.
+
+Topology: start from latest origin/main in editorial-workflow; branch represents only this slice; PR base must be main.
+
+Deliverables: Consumer migration contract — byte-identical Layer-1 + canonical start at SHA; exec sessionStart wrapper; blocking canonical start wiring; P9; D11.
+
+Verification: npm test; npm run typecheck.
+```
+
+### renovate-migration
+
+```text
+@multipliers-dev/cursor-team-marketplace/.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
+
+Implement renovate-migration only in renovate-workflow. Prerequisites: canonical-lifecycle-release merged; hosted baseline paste in this prompt and PR ## Hosted baseline evidence. Do not edit the plan file.
+
+Authority: Open PR only — open PR; do not merge; stop after PR is open.
+
+Topology: start from latest origin/main in renovate-workflow; branch represents only this slice; PR base must be main.
+
+Deliverables: Consumer migration contract; install and PATH vendoring decided separately from baseline; thin bootstrap when install required; P6–P8 when PATH required; fix AGENTS/tests.
+
+Verification: npm test; npm run typecheck.
+```
+
+### portfolio-migration
+
+```text
+@multipliers-dev/cursor-team-marketplace/.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
+
+Implement portfolio-migration only in portfolio. Prerequisite: canonical-lifecycle-release merged (document SHA). Do not edit the plan file.
+
+Authority: Open PR only — open PR; do not merge; stop after PR is open.
+
+Topology: start from latest origin/main in portfolio; branch represents only this slice; PR base must be main.
+
+Deliverables: Consumer migration contract; byte-identical lifecycle trio + Layer-1; bootstrap retained; explicit session-path before start; P1/P6–P8; C1/C3/C4.
+
+Verification: npm test; npm run lint; npm run typecheck.
+```
+
+### savepoints-migration
+
+```text
+@multipliers-dev/cursor-team-marketplace/.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
+
+Implement savepoints-migration only in savepoints. Prerequisite: canonical-lifecycle-release merged (document SHA). Do not edit the plan file.
+
+Authority: Open PR only — open PR; do not merge; stop after PR is open.
+
+Topology: start from latest origin/main in savepoints; branch represents only this slice; PR base must be main.
+
+Deliverables: Consumer migration contract; canonical start only; remove session-path script; preserve capture hooks; D4/D6/D11; P9; C2/C3/C4/C6.
+
+Verification: npm test; npm run verify.
+```
+
+### savepoints-lite-migration
+
+```text
+@multipliers-dev/cursor-team-marketplace/.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
+
+Implement savepoints-lite-migration only in savepoints-lite. Prerequisite: canonical-lifecycle-release merged (document SHA). Do not edit the plan file.
+
+Authority: Open PR only — open PR; do not merge; stop after PR is open.
+
+Topology: start from latest origin/main in savepoints-lite; branch represents only this slice; PR base must be main.
+
+Deliverables: Consumer migration contract; byte-identical Layer-1 + canonical start; exec sessionStart wrapper; P9; D11.
+
+Verification: npm test; npm run verify.
+```
+
+### codenames-migration
+
+```text
+@multipliers-dev/cursor-team-marketplace/.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
+
+Implement codenames-migration only in codenames-ai-guesser. Prerequisite: canonical-lifecycle-release merged (document SHA). Do not edit the plan file.
+
+Authority: Open PR only — open PR; do not merge; stop after PR is open.
+
+Topology: start from latest origin/main in codenames-ai-guesser; branch represents only this slice; PR base must be main.
+
+Deliverables: Consumer migration contract; byte-identical lifecycle + Layer-1; thin install wrapper; explicit PATH in start + dev terminal; migrate active tests/docs; preserve terminals/ports; P1/P6–P8; D1–D11 as applicable.
+
+Verification: npm test; npm run typecheck; cloud-agent environment/hooks tests.
+```
+
+### resumes-migration
+
+```text
+@multipliers-dev/cursor-team-marketplace/.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
+
+Implement resumes-migration only in resumes. Prerequisites: canonical-lifecycle-release merged; hosted baseline paste in prompt and PR ## Hosted baseline evidence. Do not edit the plan file.
+
+Authority: Open PR only — open PR; do not merge; stop after PR is open.
+
+Topology: start from latest origin/main in resumes; branch represents only this slice; PR base must be main.
+
+Deliverables: Consumer migration contract; nested install wrapper; install/PATH vendoring per baseline columns; preserve site install; P6–P8 when PATH required.
+
+Verification: npm run verify:git-hooks; cloud-agent tests per AGENTS.md; npm run typecheck.
+```
+
+### hosted-verification-gate
+
+```text
+@.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
+
+Execute hosted-verification-gate only after applicable consumer migrations merged.
+
+Authority: Manual verification gate — do not commit or open a PR; stop after per-repo operator paste table.
+
+Topology: n/a (no PR).
+
+Deliverables: per migrated repository row with hook execution verified/failed/unverified; paste for convergence-audit per Manual gate evidence handoff.
+
+Verification: operator Cloud sessions; actual hook execution per repo required.
+```
+
+### convergence-audit
+
+```text
+@.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
+
+Implement convergence-audit only in cursor-team-marketplace. Prerequisite: consumer migrations merged; hosted-verification operator paste available.
+
+Authority: Open PR only — open PR; do not merge; stop after PR is open.
+
+Topology: start from latest origin/main; branch represents only this slice; PR base must be main.
+
+Deliverables: docs/cloud-agent-lifecycle-hosted-evidence.md (baseline + per-repo hook outcomes); hash inventory vs canonical SHA; merged PR links; mark convergence-audit completed in plan frontmatter in this PR.
+
+Verification: npm run validate:plans if plan touched.
+```
+
+### plan-closure
+
+```text
+@.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
+
+Execute plan-closure only. Do not implement new slices.
+
+Authority: Open PR only — docs-only archive PR; do not merge; stop after PR is open.
+
+Topology: start from latest origin/main; branch represents only this slice; PR base must be main.
+
+Deliverables: verify merged implementation PRs via gh; confirm docs/cloud-agent-lifecycle-hosted-evidence.md has no applicable unverified hook rows; reconcile ALL frontmatter todos with PR links; # Shipped; archive plan; mark plan-closure completed in this PR.
+
+Verification: npm run validate:plans; gh pr view for cited merges.
+```
