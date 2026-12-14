@@ -1,8 +1,8 @@
 #!/usr/bin/env sh
 # Portable Cloud Agent install (team-harness marketplace primitive).
-# When .nvmrc pins a newer Node major than PATH, extract the full official Node
-# distribution prefix (bin + lib/node_modules + symlinks) into /usr/local, persist
-# session PATH, then run the declared dependency command.
+# When REPO_ROOT/.nvmrc pins a newer Node major than PATH, extract the full official Node
+# distribution prefix (bin + lib/node_modules + symlinks) into CLOUD_AGENT_NODE_PREFIX,
+# persist session PATH, then run the declared dependency command with cwd REPO_ROOT.
 #
 # Contract: require CLOUD_AGENT_INSTALL_CMD or accept the command as arguments.
 # Fail clearly if absent. Do not infer npm/pnpm/workspace layout.
@@ -12,6 +12,7 @@
 set -eu
 
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
+REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 # shellcheck source=/dev/null
 . "$SCRIPT_DIR/cloud-agent-session-path.sh"
 
@@ -19,10 +20,10 @@ MARKER="team-harness-cloud-node-path"
 PROFILE_SNIPPET="/etc/profile.d/${MARKER}.sh"
 
 read_nvmrc_major() {
-  if [ ! -f .nvmrc ]; then
+  if [ ! -f "${REPO_ROOT}/.nvmrc" ]; then
     return 1
   fi
-  _line=$(grep -v '^[[:space:]]*#' .nvmrc | grep -v '^[[:space:]]*$' | head -1 | tr -d '[:space:]')
+  _line=$(grep -v '^[[:space:]]*#' "${REPO_ROOT}/.nvmrc" | grep -v '^[[:space:]]*$' | head -1 | tr -d '[:space:]')
   if [ -z "$_line" ]; then
     return 1
   fi
@@ -30,7 +31,7 @@ read_nvmrc_major() {
   case "$_major" in
     '' | *[!0-9]*)
       echo "error: .nvmrc must pin a Node major version (got: ${_line})" >&2
-      exit 1
+      return 4
       ;;
   esac
   printf '%s' "$_major"
@@ -89,9 +90,19 @@ install_node_major() {
     rm -rf "$_tmpdir"
     exit 1
   fi
-  install -d "$_prefix"
-  # Merge the full distribution tree (bin symlinks + lib/node_modules/npm, etc.).
-  cp -a "$_extracted/." "$_prefix/"
+  if [ -w "$_prefix" ] 2>/dev/null; then
+    install -d "$_prefix" 2>/dev/null || true
+    cp -a "$_extracted/." "$_prefix/"
+  elif [ ! -e "$_prefix" ] && install -d "$_prefix" 2>/dev/null && [ -w "$_prefix" ]; then
+    cp -a "$_extracted/." "$_prefix/"
+  elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+    sudo -n install -d "$_prefix"
+    sudo -n cp -a "$_extracted/." "$_prefix/"
+  else
+    echo "error: cannot install Node to ${_prefix}: not writable/creatable and passwordless sudo unavailable" >&2
+    rm -rf "$_tmpdir"
+    exit 1
+  fi
   rm -rf "$_tmpdir"
 }
 
@@ -103,8 +114,8 @@ persist_session_path() {
     printf '%s\n' "# ${MARKER}" "$_profile_line" >"$PROFILE_SNIPPET"
     chmod 644 "$PROFILE_SNIPPET" 2>/dev/null || true
   elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
-    printf '%s\n' "# ${MARKER}" "$_profile_line" | sudo tee "$PROFILE_SNIPPET" >/dev/null
-    sudo chmod 644 "$PROFILE_SNIPPET" 2>/dev/null || true
+    printf '%s\n' "# ${MARKER}" "$_profile_line" | sudo -n tee "$PROFILE_SNIPPET" >/dev/null
+    sudo -n chmod 644 "$PROFILE_SNIPPET" 2>/dev/null || true
   fi
 
   for _rc in "$HOME/.bashrc" "$HOME/.zshrc"; do
@@ -119,8 +130,15 @@ persist_session_path() {
 }
 
 maybe_install_node_from_nvmrc() {
-  if ! _target_major=$(read_nvmrc_major); then
+  set +e
+  _target_major=$(read_nvmrc_major)
+  _read_rc=$?
+  set -e
+  if [ "$_read_rc" -eq 1 ]; then
     return 0
+  fi
+  if [ "$_read_rc" -ne 0 ]; then
+    exit "$_read_rc"
   fi
   _current_major=$(current_node_major)
   if [ "$_current_major" = "$_target_major" ]; then
@@ -134,6 +152,10 @@ maybe_install_node_from_nvmrc() {
 }
 
 run_declared_install() {
+  cd "$REPO_ROOT" || {
+    echo "error: cannot cd to REPO_ROOT ${REPO_ROOT}" >&2
+    exit 1
+  }
   if [ "$#" -gt 0 ]; then
     echo "[${MARKER}] Running install command: $*"
     exec "$@"

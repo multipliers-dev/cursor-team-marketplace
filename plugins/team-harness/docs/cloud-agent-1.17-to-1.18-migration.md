@@ -1,0 +1,40 @@
+# Cloud Agent lifecycle: 1.17.1 → 1.18.0
+
+Consumer repos that vendored team-harness **1.17.1** `cloud-agent-start.sh` must migrate **atomically** (lifecycle scripts + `environment.json` + consumer tests + docs) to **1.18.0**. **Scripts-only upgrades are insufficient** when PATH correction is required: `persist_session_path` prepends only when `prefix/bin` is absent from PATH; it does not reorder ahead of `/exec-daemon`. Consumers must adopt explicit session-path composition in `start` (and applicable terminals) in the same change set as the byte-copied scripts.
+
+## Breaking wiring change
+
+| Release | `cloud-agent-start.sh` | Session PATH |
+| ------- | ---------------------- | ------------ |
+| **1.17.1** | Sources `cloud-agent-session-path.sh` internally | Automatic on start |
+| **1.18.0** | **Does not** source session-path | Enable only via explicit shell composition when required |
+
+When PATH correction is required:
+
+```text
+. scripts/cloud-agent-session-path.sh && sh scripts/cloud-agent-start.sh
+```
+
+`environment.json` `start` (and applicable terminals) must include the session-path source. Composed commands **fail closed**: if session-path is missing, not executable, or exits non-zero, `cloud-agent-start.sh` must not run.
+
+When PATH correction is **not** required (image Node sufficient):
+
+```text
+sh scripts/cloud-agent-start.sh
+```
+
+## Script behaviour changes
+
+- **`cloud-agent-session-path.sh`:** Codenames-style reorder — `${CLOUD_AGENT_NODE_PREFIX:-/usr/local}/bin` **first**, dedupe, `hash -r` (replaces prepend-only 1.17.1).
+- **`cloud-agent-install.sh`:** Reads **`REPO_ROOT/.nvmrc`**; runs `CLOUD_AGENT_INSTALL_CMD` with cwd **`REPO_ROOT`**; portfolio-style sudo/writable-prefix install fallback.
+- **`cloud-agent-start.sh`:** Best-effort diagnostics isolated from mandatory `ensure-hooks` wait; unified append log `~/.cursor/team-harness-cloud-node-path.log`; **exec-daemon WARN** on stderr when `node` resolves under `exec-daemon` (diagnostic only); compare line semantics unchanged.
+
+## Consumer checklist
+
+1. Byte-copy Layer-1 + applicable lifecycle scripts from the **merged `canonical-lifecycle-release` commit** on `cursor-team-marketplace` `main`.
+2. Update `environment.json` `start` (and terminals) per PATH requirement above.
+3. Thin install wrappers only for `CLOUD_AGENT_INSTALL_CMD` — preserve repo-specific install strings.
+4. Extend repo tests for C1/C3 and P6–P8 when PATH is required.
+5. Promote a new Cloud environment **Build** after merge.
+
+Canonical merge SHA for `cmp` is recorded in the **`canonical-lifecycle-release`** PR description and later in `docs/cloud-agent-lifecycle-hosted-evidence.md` (`convergence-audit`).

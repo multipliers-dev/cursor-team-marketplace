@@ -28,9 +28,9 @@ Copy into a target repo during one-time bootstrap — locate scripts in the inst
 | `scripts/husky-shim-repair.sh`        | Shared shim detection + husky re-run (sourced by prepare and sessionStart)                                 |
 | `scripts/session-ensure-git-hooks.sh` | `sessionStart`: wait-rechain on Cloud, verify runnable shims, repair/warn (fail-open session)              |
 | `scripts/format-after-edit.sh`        | Optional Layer 2a: fail-open Prettier on agent edits (copy to `.cursor/hooks/format.sh`)                 |
-| `scripts/cloud-agent-session-path.sh` | Prepend `/usr/local/bin` on `PATH` (idempotent)                                                            |
-| `scripts/cloud-agent-install.sh`      | Node-from-`.nvmrc` major → full prefix under `/usr/local`; persist PATH; run declared dependency command |
-| `scripts/cloud-agent-start.sh`        | Session PATH + Node probe log + **compare line** (`[OK]` / `[MISMATCH]` / `[UNPINNED]` / `[INDETERMINATE]`; actual-first; reads `REPO_ROOT/.nvmrc`; diagnostic only) + blocking `ensure-hooks` (wait mode, default 120s) |
+| `scripts/cloud-agent-session-path.sh` | Reorder PATH — `${CLOUD_AGENT_NODE_PREFIX:-/usr/local}/bin` first (idempotent) |
+| `scripts/cloud-agent-install.sh`      | `REPO_ROOT/.nvmrc` major → prefix install + persist PATH; declared dependency command at `REPO_ROOT` |
+| `scripts/cloud-agent-start.sh`        | Node probe log + **compare line** (diagnostic only) + exec-daemon WARN + blocking `ensure-hooks` (wait mode, default 120s); **does not** source session-path — compose explicitly in `environment.json` when required ([migration](docs/cloud-agent-1.17-to-1.18-migration.md)) |
 | `scripts/validate-plans.ts` + `scripts/lib/plan-validate.ts` | Canonical validator source (marketplace dev/CI via `npm run validate:plans`; consumers use npm package — see [docs/plan-validation.md](docs/plan-validation.md)) |
 
 Published CLI for consumers: `@multipliers-dev/plan-validator` in [packages/plan-validator](../../../packages/plan-validator/). See [centralized-consumption.md](docs/centralized-consumption.md) and [plan-validation.md](docs/plan-validation.md).
