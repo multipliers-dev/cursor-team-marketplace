@@ -79,7 +79,7 @@ Relative to the `team-harness` plugin root:
 | `scripts/format-after-edit.sh` | Optional Layer 2a: fail-open Prettier on agent-edited paths; copy to `.cursor/hooks/format.sh` + wire `afterFileEdit` — **agent ergonomics only**, not a Husky or pre-commit substitute |
 | `scripts/cloud-agent-session-path.sh` | Prepend `/usr/local/bin` on `PATH` (idempotent); safe to source repeatedly |
 | `scripts/cloud-agent-install.sh` | If PATH Node major ≠ `.nvmrc` major, extract the full official Node distribution prefix into `/usr/local`; persist session PATH; run declared dependency command |
-| `scripts/cloud-agent-start.sh` | Session PATH + Node probe log + blocking `ensure-hooks` (`ENSURE_HOOKS_MODE=wait`, default 120s) — **environment start must not return until the agent-hooks bridge is live** |
+| `scripts/cloud-agent-start.sh` | Session PATH + Node probe log + **compare line** (`[OK]` / `[MISMATCH]` / `[UNPINNED]` / `[INDETERMINATE]`; actual-first; reads `REPO_ROOT/.nvmrc`; diagnostic only) + blocking `ensure-hooks` (`ENSURE_HOOKS_MODE=wait`, default 120s) — **environment start must not return until the agent-hooks bridge is live** |
 
 ## One-time wiring checklist (per Husky repo)
 
@@ -101,7 +101,7 @@ When **Cloud Agents are expected**, complete all applicable steps during bootstr
 6. **Optional Layer 2a (agent ergonomics):** copy `format-after-edit.sh` → `.cursor/hooks/format.sh` and add `afterFileEdit` to `hooks.json` (e.g. 30s timeout). This is a **redundant formatting path for agent sessions** — it does **not** replace Husky, pre-commit lint/typecheck/format:check, or CI. Skip for test+typecheck-only repos (e.g. greenfield `/repo-bootstrap`).
 7. Verify on Cloud: Build runs `install` → deps + `prepare`; start runs ensure-hooks; a commit triggers the bridge (`[ensure-hooks]` messages) and runs the repo’s Husky hooks.
 8. **After `git worktree add`:** run `npm run prepare` (or `npm run verify:git-hooks` after prepare) in the new worktree before committing — worktrees inherit `core.hooksPath=.husky/_` but not executable `.husky/_` shims until prepare runs there.
-9. **When re-wiring existing repos:** re-copy Layer 1 scripts (`prepare-git-hooks.sh`, `verify-git-hooks.sh`, `husky-shim-repair.sh`, `ensure-hooks.sh`, `session-ensure-git-hooks.sh`, and optional `cloud-agent-start.sh`) from the installed plugin — older copies may lack agent-hooks wait/fail-closed modes, worktree shim self-healing, or sessionStart bridge warnings. Update `environment.json` `start` to blocking wait (see step 5).
+9. **When re-wiring existing repos:** re-copy Layer 1 scripts (`prepare-git-hooks.sh`, `verify-git-hooks.sh`, `husky-shim-repair.sh`, `ensure-hooks.sh`, `session-ensure-git-hooks.sh`, and optional `cloud-agent-start.sh`) from the installed plugin — older copies may lack agent-hooks wait/fail-closed modes, worktree shim self-healing, sessionStart bridge warnings, or the session Node **compare line** (`Node: expected major=…` with `[OK]` / `[MISMATCH]` / `[UNPINNED]` / `[INDETERMINATE]`). Update `environment.json` `start` to blocking wait (see step 5).
 10. **After merge:** trigger and promote a **new environment Build** so Cloud stops reusing the old snapshot. The plugin cannot automate Build promotion.
 
 ## Conceptual `environment.json` shapes
