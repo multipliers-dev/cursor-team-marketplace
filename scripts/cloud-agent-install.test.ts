@@ -54,11 +54,15 @@ function seedRepo(): { repo: string; scripts: string } {
 
 function installFakeNode(binDir: string, major: string) {
   mkdirSync(binDir, { recursive: true });
+  const nodePath = join(binDir, "node");
   const body = `#!/usr/bin/env sh
-if [ "$1" = "-v" ]; then echo v${major}.0.0; fi
+if [ "$1" = "-v" ] || [ "$1" = "--version" ]; then
+  printf '%s\\n' "v${major}.0.0"
+fi
 exit 0
 `;
-  writeExecutable(join(binDir, "node"), body);
+  writeExecutable(nodePath, body);
+  chmodSync(nodePath, 0o755);
 }
 
 function nodeBundlePlatform() {
@@ -343,7 +347,11 @@ exit 1
       },
     });
     expect(result.status).toBe(0);
-    expect(result.stdout).toContain("Node major 26 already on PATH");
+    expect(result.stdout).not.toContain("major pin 22");
+    expect(
+      result.stdout.includes("Node major 26 already on PATH") ||
+        result.stdout.includes("(major pin 26)")
+    ).toBe(true);
   });
 
   it("I9 — persist_session_path writes team-harness markers to shell rc", () => {

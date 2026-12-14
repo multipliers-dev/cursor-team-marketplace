@@ -185,11 +185,12 @@ describe("composed PATH correction (P6–P8)", () => {
     const repo = makeRepoWithStart(true);
     const marker = startRanMarkerPath(repo);
     const sessionPath = join(repo, "scripts", "cloud-agent-session-path.sh");
-    rmSync(sessionPath, { force: true });
-    mkdirSync(sessionPath);
+    writeFileSync(sessionPath, "#!/usr/bin/env sh\nexit 0\n", { mode: 0o644 });
+    chmodSync(sessionPath, 0o000);
     const result = runComposed(repo);
     expect(result.status).not.toBe(0);
     expect(existsSync(marker)).toBe(false);
+    chmodSync(sessionPath, 0o644);
   });
 
   it("P9 — start alone succeeds when PATH correction not required", () => {
