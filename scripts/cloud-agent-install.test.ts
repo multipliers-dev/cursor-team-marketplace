@@ -62,7 +62,7 @@ exit 0
 }
 
 function nodeBundlePlatform() {
-  return process.arch === "arm64" || process.arch === "aarch64" ? "linux-arm64" : "linux-x64";
+  return process.arch === "arm64" ? "linux-arm64" : "linux-x64";
 }
 
 function buildStubTarball(repo: string, major = 20): string {
