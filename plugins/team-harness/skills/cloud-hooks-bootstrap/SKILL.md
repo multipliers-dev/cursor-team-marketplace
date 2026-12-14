@@ -41,7 +41,7 @@ Configured path ≠ runnable shims. Verification must check **actual executable 
 | --- | --- | --- |
 | 1. Plugin install | Distributes capability (Husky scripts + Cloud Node scripts + recipes) | Marketplace / plugin install |
 | 2. Repo bootstrap | Wires `prepare`, `ensure-hooks`, `sessionStart`, shared `husky-shim-repair.sh` | One-time in-repo copy |
-| 3. Cloud lifecycle | Guarantees Cloud **runs** wiring (`install` → Node pin + deps + `prepare`; `start` → session PATH + ensure-hooks rechain) | Committed `.cursor/environment.json` + copied Cloud Node scripts when needed |
+| 3. Cloud lifecycle | Guarantees Cloud **runs** wiring (`install` → Node pin + deps + `prepare`; `start` → `cloud-agent-start.sh` blocking bridge wait; optional session PATH composition when pinned) | Committed `.cursor/environment.json` + copied Cloud scripts when needed |
 
 ```mermaid
 flowchart LR
@@ -90,19 +90,20 @@ When **Cloud Agents are expected**, complete all applicable steps during bootstr
    - `scripts/verify-git-hooks.sh`
    - `scripts/husky-shim-repair.sh`
    - `scripts/ensure-hooks.sh`
+   - `scripts/cloud-agent-start.sh` (minimal start-only Cloud lifecycle — sets wait-mode ensure-hooks internally)
    - `.cursor/hooks/ensure-git-hooks.sh` ← from `session-ensure-git-hooks.sh`
 2. Point `package.json` `"prepare"` at the Cloud-aware prepare script (replace naive `husky` / `if CI skip` helpers). Optionally add `"verify:git-hooks": "sh scripts/verify-git-hooks.sh"` for manual checks.
 3. Ensure `.cursor/hooks.json` includes a `sessionStart` entry that runs `.cursor/hooks/ensure-git-hooks.sh` with `timeout: 15` (fail-open).
 4. Keep **per-repo** `.husky/pre-commit` (and friends) contents — lint-staged recipes differ; the plugin does not replace them (**Layer 2b**).
 5. **Commit `.cursor/environment.json`** with lifecycle commands for this repo:
-   - **Minimal** (Node already matches Cloud VM / no `.nvmrc` pin needed): `"install"` = this repo’s deterministic dependency command (must trigger `prepare`); `"start"` = blocking wait, e.g. `ENSURE_HOOKS_MODE=wait ENSURE_HOOKS_WAIT_SECS=120 sh scripts/ensure-hooks.sh` (prepare alone is too early — agent-hooks may not exist until start).
-   - **When `.nvmrc` pins a newer Node major** than typical Cloud VMs: copy `cloud-agent-session-path.sh`, `cloud-agent-install.sh`, and `cloud-agent-start.sh`; wire `"install"` through a thin wrapper (`CLOUD_AGENT_INSTALL_CMD` = this repo’s deterministic install); set `"start"` to explicit composition, e.g. `. scripts/cloud-agent-session-path.sh && sh scripts/cloud-agent-start.sh` when PATH correction is required (see migration note). Install and PATH needs are **independent** — decide from hosted baseline, not from pin alone.
+   - **Minimal / start-only** (Node already matches Cloud VM / no `.nvmrc` pin needed): `"install"` = this repo’s deterministic dependency command (must trigger `prepare`); copy `cloud-agent-start.sh`; `"start"` = `sh scripts/cloud-agent-start.sh` (blocking agent-hooks wait + compare-line diagnostics — prepare alone is too early).
+   - **When `.nvmrc` pins a newer Node major** than typical Cloud VMs: copy `cloud-agent-session-path.sh`, `cloud-agent-install.sh`, and `cloud-agent-start.sh`; wire `"install"` through a thin wrapper (`CLOUD_AGENT_INSTALL_CMD` = this repo’s deterministic install); set `"start"` to explicit composition, e.g. `. scripts/cloud-agent-session-path.sh && sh scripts/cloud-agent-start.sh` when PATH correction is required (see migration note). Install and PATH needs are **independent** — decide from hosted baseline, not from pin alone. Do **not** inline `ensure-hooks.sh` for `start` when `cloud-agent-start.sh` is available.
    - If `engines.node` implies a newer major but no `.nvmrc` exists, decide whether to add a `.nvmrc` pin as part of bootstrap before wiring Cloud lifecycle.
 6. **Optional Layer 2a (agent ergonomics):** copy `format-after-edit.sh` → `.cursor/hooks/format.sh` and add `afterFileEdit` to `hooks.json` (e.g. 30s timeout). This is a **redundant formatting path for agent sessions** — it does **not** replace Husky, pre-commit lint/typecheck/format:check, or CI. Skip for test+typecheck-only repos (e.g. greenfield `/repo-bootstrap`).
-7. Verify on Cloud: Build runs `install` → deps + `prepare`; start runs ensure-hooks; a commit triggers the bridge (`[ensure-hooks]` messages on **stderr**) and runs the repo’s Husky hooks.
+7. Verify on Cloud: Build runs `install` → deps + `prepare`; `start` runs `cloud-agent-start.sh` (wait-mode ensure-hooks inside); a commit triggers the bridge (`[ensure-hooks]` messages on **stderr**) and runs the repo’s Husky hooks.
 8. **Node-pinned repos:** paste [`templates/cloud-agent-node-agents-section.md`](../templates/cloud-agent-node-agents-section.md) into `AGENTS.md` between the marker comments (byte-identical to the template; consumer test **C7**).
 9. **After `git worktree add`:** run `npm run prepare` (or `npm run verify:git-hooks` after prepare) in the new worktree before committing — worktrees inherit `core.hooksPath=.husky/_` but not executable `.husky/_` shims until prepare runs there.
-10. **When re-wiring existing repos:** re-copy Layer 1 scripts (`prepare-git-hooks.sh`, `verify-git-hooks.sh`, `husky-shim-repair.sh`, `ensure-hooks.sh`, `session-ensure-git-hooks.sh`, and optional `cloud-agent-start.sh`) from the installed plugin — older copies may lack agent-hooks wait/fail-closed modes, worktree shim self-healing, sessionStart bridge warnings, or the session Node **compare line** (`Node: expected major=…` with `[OK]` / `[MISMATCH]` / `[UNPINNED]` / `[INDETERMINATE]`). Update `environment.json` `start` to blocking wait (see step 5).
+10. **When re-wiring existing repos:** re-copy Layer 1 scripts (`prepare-git-hooks.sh`, `verify-git-hooks.sh`, `husky-shim-repair.sh`, `ensure-hooks.sh`, `session-ensure-git-hooks.sh`) plus `cloud-agent-start.sh` from the installed plugin — older copies may lack agent-hooks wait/fail-closed modes, worktree shim self-healing, sessionStart bridge warnings, or the session Node **compare line** (`Node: expected major=…` with `[OK]` / `[MISMATCH]` / `[UNPINNED]` / `[INDETERMINATE]`). Update `environment.json` `start` to `sh scripts/cloud-agent-start.sh` (or session-path composition when pinned — see step 5).
 11. **After merge:** trigger and promote a **new environment Build** so Cloud stops reusing the old snapshot. The plugin cannot automate Build promotion.
 
 ## Conceptual `environment.json` shapes
@@ -153,7 +154,7 @@ Copy `format-after-edit.sh` → `.cursor/hooks/format.sh`. Layer 2a is **agent e
 {
   "name": "<repo>",
   "install": "<repo's deterministic dependency install>",
-  "start": "ENSURE_HOOKS_MODE=wait ENSURE_HOOKS_WAIT_SECS=120 sh scripts/ensure-hooks.sh"
+  "start": "sh scripts/cloud-agent-start.sh"
 }
 ```
 

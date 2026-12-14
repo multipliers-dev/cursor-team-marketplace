@@ -23,6 +23,7 @@ const ensureHooks = join(scriptsDir, "ensure-hooks.sh");
 const prepareGitHooks = join(scriptsDir, "prepare-git-hooks.sh");
 const huskyShimRepair = join(scriptsDir, "husky-shim-repair.sh");
 const sessionEnsure = join(scriptsDir, "session-ensure-git-hooks.sh");
+const verifyGitHooks = join(scriptsDir, "verify-git-hooks.sh");
 const sessionPathScript = join(scriptsDir, "cloud-agent-session-path.sh");
 const canonicalAgentsBlock = resolve(
   marketplaceRoot,
@@ -176,6 +177,39 @@ function runNpmPackDryRunJson(
       }),
     }
   );
+}
+
+/** Layer-1 scripts: diagnostics go to stderr; stdout is for functional returns only. */
+function assertLayer1DiagnosticsOffStdout(scriptPath: string): void {
+  const source = readFileSync(scriptPath, "utf8");
+  const lines = source.split("\n");
+  let inHeredoc = false;
+
+  for (const line of lines) {
+    if (line.includes("<<") && !line.includes("<<-") && line.includes("'EOF'")) {
+      inHeredoc = true;
+      continue;
+    }
+    if (inHeredoc) {
+      if (line.trim() === "EOF") inHeredoc = false;
+      continue;
+    }
+
+    const trimmed = line.trim();
+    if (!trimmed.startsWith("echo ") && !trimmed.startsWith("printf ")) {
+      continue;
+    }
+    // Functional stdout: path discovery, file writes, command substitution.
+    if (trimmed.includes(">&2")) continue;
+    if (trimmed.includes(">>") || /(^|\s)>(?![&])/.test(trimmed)) continue;
+    if (trimmed.startsWith("printf '%s'")) continue;
+    if (trimmed.includes("printf '%s\\n'")) continue;
+    if (trimmed.includes("/dev/null")) continue;
+
+    expect(trimmed, `${scriptPath}: diagnostic must not use stdout: ${trimmed}`).toMatch(
+      />&2|>>|>[^&]|\/dev\/null/
+    );
+  }
 }
 
 function strictJsonParseOk(stdout: string | Buffer): boolean {
@@ -505,40 +539,19 @@ exec "$(git rev-parse --show-toplevel)/.husky/pre-commit"
       }
     );
     expect(result.status).toBe(0);
-    if (result.stderr.length > 0) {
-      expect(result.stdout).toBe("");
-    }
+    expect(result.stdout).toBe("");
   });
 
-  it("B9 — no unredirected diagnostic echo/printf to stdout in Layer-1 trio", () => {
-    const scripts = [
+  it("B9 — Layer-1 scripts keep diagnostics off stdout", () => {
+    const layer1Scripts = [
       ensureHooks,
       prepareGitHooks,
       huskyShimRepair,
+      verifyGitHooks,
+      sessionEnsure,
     ];
-    for (const path of scripts) {
-      const source = readFileSync(path, "utf8");
-      const lines = source.split("\n");
-      let inHeredoc = false;
-      for (const line of lines) {
-        if (line.includes("<<") && !line.includes("<<-") && line.includes("'EOF'")) {
-          inHeredoc = true;
-          continue;
-        }
-        if (inHeredoc) {
-          if (line.trim() === "EOF") inHeredoc = false;
-          continue;
-        }
-        const trimmed = line.trim();
-        if (!trimmed.startsWith("echo ") && !trimmed.startsWith("printf ")) {
-          continue;
-        }
-        if (trimmed.includes(">&2")) continue;
-        if (trimmed.includes(">>") || trimmed.includes(" >")) continue;
-        if (trimmed.startsWith("printf '%s'")) continue;
-        if (trimmed.includes('printf \'%s\\n\'')) continue;
-        expect(trimmed, `${path}: ${trimmed}`).toMatch(/>&2|>>|>.*\/dev\/null/);
-      }
+    for (const path of layer1Scripts) {
+      assertLayer1DiagnosticsOffStdout(path);
     }
   });
 });

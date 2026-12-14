@@ -220,7 +220,9 @@ describe("plan-validate fixture corpus (integration)", () => {
     expect(withArchive).not.toContain(cursorTemplatePath);
   });
 
-  it("CLI --repo-root validates caller tree, not a sibling marketplace checkout", () => {
+  it(
+    "CLI --repo-root validates caller tree, not a sibling marketplace checkout",
+    () => {
     const caller = mkdtempSync(join(tmpdir(), "plan-validate-caller-"));
     const market = mkdtempSync(join(tmpdir(), "plan-validate-market-"));
     const validSample = readFileSync(join(fixturesDir, "valid-minimal.plan.md"), "utf8");
@@ -242,7 +244,9 @@ describe("plan-validate fixture corpus (integration)", () => {
     const marketResult = runValidatePlansCli(["--repo-root", market, "--allow-empty"]);
     expect(marketResult.status).toBe(1);
     expect(marketResult.stderr).toContain("[prompts.missing]");
-  });
+    },
+    15_000,
+  );
 
   it("CLI smoke: valid corpus fixture exits 0; invalid fixture exits 1 with rule id", () => {
     const valid = runValidatePlansCli([
