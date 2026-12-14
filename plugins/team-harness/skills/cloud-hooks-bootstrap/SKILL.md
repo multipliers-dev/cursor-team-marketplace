@@ -77,9 +77,9 @@ Relative to the `team-harness` plugin root:
 | `scripts/ensure-hooks.sh` | Point Cloud `agent-hooks` dispatcher at `~/.cursor/husky-bridge`, which resolves the current repo’s `.husky/*` at hook time. Modes via `ENSURE_HOOKS_MODE`: `best-effort` (default — configure when present), `wait` (poll for agent-hooks on Cloud, fail closed on timeout), `require` (fail closed if bridge not live now). On Cloud, misconfigured bridges fail closed instead of silent skip. |
 | `scripts/session-ensure-git-hooks.sh` | `sessionStart`: on Cloud, `wait` rechains ensure-hooks then verifies shims; repair/warn when broken. Fail-open for session start (desktop UX); emits `HOOKS BRIDGE NOT LIVE` when agent-hooks bridge is missing on Cloud. |
 | `scripts/format-after-edit.sh` | Optional Layer 2a: fail-open Prettier on agent-edited paths; copy to `.cursor/hooks/format.sh` + wire `afterFileEdit` — **agent ergonomics only**, not a Husky or pre-commit substitute |
-| `scripts/cloud-agent-session-path.sh` | Prepend `/usr/local/bin` on `PATH` (idempotent); safe to source repeatedly |
-| `scripts/cloud-agent-install.sh` | If PATH Node major ≠ `.nvmrc` major, extract the full official Node distribution prefix into `/usr/local`; persist session PATH; run declared dependency command |
-| `scripts/cloud-agent-start.sh` | Session PATH + Node probe log + **compare line** (`[OK]` / `[MISMATCH]` / `[UNPINNED]` / `[INDETERMINATE]`; actual-first; reads `REPO_ROOT/.nvmrc`; diagnostic only) + blocking `ensure-hooks` (`ENSURE_HOOKS_MODE=wait`, default 120s) — **environment start must not return until the agent-hooks bridge is live** |
+| `scripts/cloud-agent-session-path.sh` | Reorder PATH — `${CLOUD_AGENT_NODE_PREFIX:-/usr/local}/bin` first (idempotent); source explicitly before start when required |
+| `scripts/cloud-agent-install.sh` | If PATH Node major ≠ `REPO_ROOT/.nvmrc` major, install full Node prefix; persist PATH; run declared dependency command with cwd `REPO_ROOT` |
+| `scripts/cloud-agent-start.sh` | Node probe log + **compare line** (diagnostic only) + exec-daemon WARN + blocking `ensure-hooks` (`ENSURE_HOOKS_MODE=wait`, default 120s) — **does not** source session-path; compose in `environment.json` when PATH correction is required ([1.17→1.18 migration](../docs/cloud-agent-1.17-to-1.18-migration.md)) |
 
 ## One-time wiring checklist (per Husky repo)
 
@@ -96,7 +96,7 @@ When **Cloud Agents are expected**, complete all applicable steps during bootstr
 4. Keep **per-repo** `.husky/pre-commit` (and friends) contents — lint-staged recipes differ; the plugin does not replace them (**Layer 2b**).
 5. **Commit `.cursor/environment.json`** with lifecycle commands for this repo:
    - **Minimal** (Node already matches Cloud VM / no `.nvmrc` pin needed): `"install"` = this repo’s deterministic dependency command (must trigger `prepare`); `"start"` = blocking wait, e.g. `ENSURE_HOOKS_MODE=wait ENSURE_HOOKS_WAIT_SECS=120 sh scripts/ensure-hooks.sh` (prepare alone is too early — agent-hooks may not exist until start).
-   - **When `.nvmrc` pins a newer Node major** than typical Cloud VMs: also copy `cloud-agent-session-path.sh`, `cloud-agent-install.sh`, and `cloud-agent-start.sh`; set `"install"` / `"start"` to those wrappers; declare the install script’s dependency command from **this repo’s** CI/lockfile (wrapper script, env var, or args — not hardcoded inside the portable script).
+   - **When `.nvmrc` pins a newer Node major** than typical Cloud VMs: copy `cloud-agent-session-path.sh`, `cloud-agent-install.sh`, and `cloud-agent-start.sh`; wire `"install"` through a thin wrapper (`CLOUD_AGENT_INSTALL_CMD` = this repo’s deterministic install); set `"start"` to explicit composition, e.g. `. scripts/cloud-agent-session-path.sh && sh scripts/cloud-agent-start.sh` when PATH correction is required (see migration note). Install and PATH needs are **independent** — decide from hosted baseline, not from pin alone.
    - If `engines.node` implies a newer major but no `.nvmrc` exists, decide whether to add a `.nvmrc` pin as part of bootstrap before wiring Cloud lifecycle.
 6. **Optional Layer 2a (agent ergonomics):** copy `format-after-edit.sh` → `.cursor/hooks/format.sh` and add `afterFileEdit` to `hooks.json` (e.g. 30s timeout). This is a **redundant formatting path for agent sessions** — it does **not** replace Husky, pre-commit lint/typecheck/format:check, or CI. Skip for test+typecheck-only repos (e.g. greenfield `/repo-bootstrap`).
 7. Verify on Cloud: Build runs `install` → deps + `prepare`; start runs ensure-hooks; a commit triggers the bridge (`[ensure-hooks]` messages) and runs the repo’s Husky hooks.
@@ -163,10 +163,12 @@ Copy `format-after-edit.sh` → `.cursor/hooks/format.sh`. Layer 2a is **agent e
 ```json
 {
   "name": "<repo>",
-  "install": "sh scripts/cloud-agent-install.sh",
-  "start": "sh scripts/cloud-agent-start.sh"
+  "install": "sh scripts/cloud-agent-bootstrap-install.sh",
+  "start": ". scripts/cloud-agent-session-path.sh && sh scripts/cloud-agent-start.sh"
 }
 ```
+
+(`cloud-agent-bootstrap-install.sh` is a repo-local thin wrapper that sets `CLOUD_AGENT_INSTALL_CMD` and execs `cloud-agent-install.sh`.)
 
 Wire the install script’s dependency command at bootstrap time — for example a repo-local wrapper that exports `CLOUD_AGENT_INSTALL_CMD` and execs the portable script, or pass the command via `environment.json` / shell wrapper. Do **not** cargo-cult another product’s install line. Product extras (dev terminals, ports) stay out of this primitive.
 

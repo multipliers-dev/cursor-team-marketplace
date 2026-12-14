@@ -103,9 +103,7 @@ function createHarness(): Harness {
   provisionUtilBin(utilBin);
 
   copyFileSync(canonicalStart, join(scriptsDir, "cloud-agent-start.sh"));
-  writeFileSync(join(scriptsDir, "cloud-agent-session-path.sh"), "#!/usr/bin/env sh\n:\n");
   writeFileSync(join(scriptsDir, "ensure-hooks.sh"), "#!/usr/bin/env sh\nexit 0\n");
-  chmodSync(join(scriptsDir, "cloud-agent-session-path.sh"), 0o755);
   chmodSync(join(scriptsDir, "ensure-hooks.sh"), 0o755);
 
   return {
@@ -129,22 +127,25 @@ function runStart(
     cwd?: string;
     nodeBin?: "fake" | "none";
     env?: NodeJS.ProcessEnv;
+    pathOverride?: string;
+    expectFailure?: boolean;
   } = {}
 ) {
   const cwd = options.cwd ?? harness.repoRoot;
   const nodeBin = options.nodeBin ?? "fake";
+  const pathValue = options.pathOverride ?? isolatedPath(harness, nodeBin);
   const result = spawnSync("sh", [join(harness.scriptsDir, "cloud-agent-start.sh")], {
     cwd,
     encoding: "utf8",
     env: {
       ...process.env,
       HOME: harness.home,
-      PATH: isolatedPath(harness, nodeBin),
+      PATH: pathValue,
       CURSOR_AGENT_SOCKET: "/tmp/cursor-agent-socket-absent-for-probe-tests",
       ...options.env,
     },
   });
-  if (result.status !== 0) {
+  if (!options.expectFailure && result.status !== 0) {
     throw new Error(
       `cloud-agent-start exited ${result.status}: ${result.stderr || result.stdout}`
     );
@@ -292,6 +293,7 @@ describe("cloud-agent-start probe (behavioural matrix)", () => {
     expect(source).toContain("printf '=== cloud-agent-start");
     expect(source).toContain("printf 'PATH=%s\\n'");
     expect(source).not.toContain("BASH_ENV");
+    expect(source).not.toMatch(/\. \"\$SCRIPT_DIR\/cloud-agent-session-path\.sh\"/);
 
     const h = createHarness();
     installFakeNode(
@@ -358,6 +360,65 @@ describe("cloud-agent-start probe (behavioural matrix)", () => {
     const line = lastCompareLine(readLog(h));
     expect(line).toMatch(/\[INDETERMINATE\]/);
     expect(line).not.toMatch(/\[OK\]/);
+  });
+
+  it("D13 — unwritable log dir still runs ensure-hooks", () => {
+    const h = createHarness();
+    writeFileSync(join(h.home, ".cursor"), "not-a-directory");
+    const probeFile = join(h.repoRoot, "ensure-d13.txt");
+    const ensurePath = join(h.scriptsDir, "ensure-hooks.sh");
+    writeFileSync(
+      ensurePath,
+      '#!/usr/bin/env sh\necho d13 >"$ENSURE_HOOKS_PROBE_FILE"\nexit 0\n'
+    );
+    chmodSync(ensurePath, 0o755);
+    installFakeNode(
+      h.fakeBin,
+      '#!/usr/bin/env sh\nif [ "$1" = "-v" ]; then echo v26.0.0; fi\nexit 0\n'
+    );
+    runStart(h, {
+      env: { ENSURE_HOOKS_PROBE_FILE: probeFile },
+    });
+    expect(readFileSync(probeFile, "utf8")).toBe("d13\n");
+  });
+
+  it("D14 — ensure-hooks failure fails start", () => {
+    const h = createHarness();
+    installFakeNode(
+      h.fakeBin,
+      '#!/usr/bin/env sh\nif [ "$1" = "-v" ]; then echo v26.0.0; fi\nexit 0\n'
+    );
+    const ensurePath = join(h.scriptsDir, "ensure-hooks.sh");
+    writeFileSync(ensurePath, "#!/usr/bin/env sh\nexit 1\n");
+    chmodSync(ensurePath, 0o755);
+    const result = runStart(h, { expectFailure: true });
+    expect(result.status).toBe(1);
+  });
+
+  it("D15 — exec-daemon node emits WARN on stderr", () => {
+    const h = createHarness();
+    const execDir = join(h.repoRoot, "exec-daemon");
+    mkdirSync(execDir, { recursive: true });
+    writeExecutable(
+      join(execDir, "node"),
+      '#!/usr/bin/env sh\nif [ "$1" = "-v" ]; then echo v22.24.0; fi\nexit 0\n'
+    );
+    installFakeNode(
+      h.fakeBin,
+      '#!/usr/bin/env sh\nif [ "$1" = "-v" ]; then echo v26.0.0; fi\nexit 0\n'
+    );
+    const result = runStart(h, {
+      pathOverride: `${execDir}:${h.fakeBin}:${h.emptyBin}:${h.utilBin}`,
+    });
+    expect(result.stderr).toContain("WARN: node still resolves via /exec-daemon");
+    expect(readLog(h)).toContain("exec-daemon/node");
+  });
+
+  it("D16 — start without PATH source does not reorder PATH internally", () => {
+    const source = readFileSync(canonicalStart, "utf8");
+    expect(source).not.toContain("team_harness_cloud_reorder_path");
+    expect(source).not.toMatch(/\. \"\$SCRIPT_DIR\/cloud-agent-session-path\.sh\"/);
+    expect(source).toContain("append_start_diagnostics");
   });
 
   it("invokes node -v only once per start (log has single version line)", () => {

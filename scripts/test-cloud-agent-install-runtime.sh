@@ -5,12 +5,21 @@
 set -eu
 
 ROOT=$(CDPATH= cd -- "$(dirname "$0")/.." && pwd)
-INSTALL_SH="$ROOT/plugins/team-harness/scripts/cloud-agent-install.sh"
+CANONICAL_INSTALL="$ROOT/plugins/team-harness/scripts/cloud-agent-install.sh"
+CANONICAL_SESSION_PATH="$ROOT/plugins/team-harness/scripts/cloud-agent-session-path.sh"
 
 if ! command -v curl >/dev/null 2>&1; then
   echo "error: curl required for cloud-agent-install runtime test" >&2
   exit 1
 fi
+
+case $(uname -s) in
+  Linux) ;;
+  *)
+    echo "ok cloud-agent-install runtime (skipped on $(uname -s) — Linux tarball is not runnable locally)"
+    exit 0
+    ;;
+esac
 
 current_node_major() {
   if command -v node >/dev/null 2>&1; then
@@ -36,15 +45,17 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-mkdir -p "$PREFIX"
+mkdir -p "$PREFIX" "$WORKDIR/scripts"
 printf 'v%s\n' "$TARGET_MAJOR" >"$WORKDIR/.nvmrc"
+cp "$CANONICAL_INSTALL" "$WORKDIR/scripts/cloud-agent-install.sh"
+cp "$CANONICAL_SESSION_PATH" "$WORKDIR/scripts/cloud-agent-session-path.sh"
+chmod +x "$WORKDIR/scripts/cloud-agent-install.sh" "$WORKDIR/scripts/cloud-agent-session-path.sh"
 
 export CLOUD_AGENT_NODE_PREFIX="$PREFIX"
 # Keep system tools but avoid an existing /usr/local Node shadowing the mismatch check.
 export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
 
-cd "$WORKDIR"
-sh "$INSTALL_SH" touch "$MARKER"
+sh "$WORKDIR/scripts/cloud-agent-install.sh" touch "$MARKER"
 
 if [ ! -f "$MARKER" ]; then
   echo "error: declared install command did not run" >&2

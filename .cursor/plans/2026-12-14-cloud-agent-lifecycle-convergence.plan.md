@@ -16,7 +16,7 @@ todos:
     status: pending
   - id: canonical-lifecycle-release
     content: "PR (cursor-team-marketplace): canonical install/session-path/start + Layer-1 alignment tests, diagnostic isolation, skills/templates/docs, team-harness 1.18.0"
-    status: pending
+    status: completed
   - id: editorial-migration
     content: "PR (editorial-workflow): re-vendor Layer-1, canonical start, exec sessionStart wrapper, blocking hook wait"
     status: pending
