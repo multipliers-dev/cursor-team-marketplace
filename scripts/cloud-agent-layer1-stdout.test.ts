@@ -1,5 +1,4 @@
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
 import {
   chmodSync,
   copyFileSync,
@@ -25,14 +24,7 @@ const huskyShimRepair = join(scriptsDir, "husky-shim-repair.sh");
 const sessionEnsure = join(scriptsDir, "session-ensure-git-hooks.sh");
 const verifyGitHooks = join(scriptsDir, "verify-git-hooks.sh");
 const sessionPathScript = join(scriptsDir, "cloud-agent-session-path.sh");
-const canonicalAgentsBlock = resolve(
-  marketplaceRoot,
-  "plugins/team-harness/templates/cloud-agent-node-agents-section.md"
-);
-
-const BEGIN_MARKER =
-  "<!-- team-harness:cloud-agent-node:begin — canonical block vendored from team-harness; do not edit in place -->";
-const END_MARKER = "<!-- team-harness:cloud-agent-node:end -->";
+const engineeringInvariants = join(marketplaceRoot, "docs/engineering-invariants.md");
 
 const tempDirs: string[] = [];
 
@@ -226,14 +218,6 @@ function simulateHuskyResetHooksPath(fixture: string) {
   spawnSync("git", ["-C", fixture, "config", "core.hooksPath", ".husky/_"], {
     encoding: "utf8",
   });
-}
-
-function extractAgentsBlock(markdown: string): string {
-  const start = markdown.indexOf(BEGIN_MARKER);
-  const end = markdown.indexOf(END_MARKER);
-  expect(start).toBeGreaterThanOrEqual(0);
-  expect(end).toBeGreaterThan(start);
-  return markdown.slice(start, end + END_MARKER.length);
 }
 
 describe("Layer-1 stdout contract (B*)", () => {
@@ -556,7 +540,7 @@ exec "$(git rev-parse --show-toplevel)/.husky/pre-commit"
   });
 });
 
-describe("Detection / AGENTS block (A-D*)", () => {
+describe("Detection / recovery (A-D*)", () => {
   it("A-D1 — detection one-liner reports mismatch and recovers in same command", () => {
     const repo = makeTempDir("ad1-repo-");
     const fakeBin = join(repo, "bin");
@@ -677,25 +661,18 @@ exec /bin/sh "$@"
     expect(next.stdout.trim()).toBe("22");
   });
 
-  it("A-D3 — canonical AGENTS block template and marker extract hash", () => {
-    expect(existsSync(canonicalAgentsBlock)).toBe(true);
-    const canonical = readFileSync(canonicalAgentsBlock, "utf8");
-    const canonicalHash = createHash("sha256").update(canonical).digest("hex");
-
-    const wrapped = `# Agent instructions
-
-${canonical}
-
-## Other section
-`;
-    expect(extractAgentsBlock(wrapped)).toBe(canonical);
-    expect(createHash("sha256").update(canonical).digest("hex")).toBe(
-      createHash("sha256").update(readFileSync(canonicalAgentsBlock)).digest(
-        "hex"
-      )
+  it("A-D3 — engineering invariants carry detect/recover guidance", () => {
+    const invariants = readFileSync(engineeringInvariants, "utf8");
+    expect(invariants).toContain("### Cursor Cloud Node");
+    expect(invariants).toContain(
+      "pin=$want node=$have path=$(command -v node)"
     );
-    expect(canonical).not.toMatch(
-      /profile\.d|bashrc.*ordinary|start log proves/i
+    expect(invariants).toContain(
+      ". scripts/cloud-agent-session-path.sh &&"
+    );
+    expect(invariants).toContain("start process only");
+    expect(invariants).not.toMatch(
+      /guarantee PATH correction in every|every ordinary agent command/i
     );
   });
 });

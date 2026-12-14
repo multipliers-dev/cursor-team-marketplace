@@ -1,6 +1,6 @@
 ---
 name: Cloud Agent lifecycle convergence
-overview: "Byte-identical team-harness Cloud lifecycle + Layer-1 scripts across applicable consumers. Shipped 1.17.1 compare probe (PR #82); canonical 1.18.0 merged (PR #85 lineage). Ordinary agent shells are platform-controlled; the harness makes the expected Node environment available, observable and recoverable (detect + same-command recovery) rather than guaranteeing PATH correction in every agent command. Canonical 1.18.1 patch fixes Layer-1 stdout contamination, removes redundant persisted PATH snippets (H-S1), rewords start-process diagnostics, and ships a canonical AGENTS block; consumers re-sync in parallel after the amended plan merges."
+overview: "Byte-identical team-harness Cloud lifecycle + Layer-1 scripts across applicable consumers. Shipped 1.17.1 compare probe (PR #82); canonical 1.18.0 merged (PR #85 lineage). Ordinary agent shells are platform-controlled; the harness makes the expected Node environment available, observable and recoverable (detect + same-command recovery) rather than guaranteeing PATH correction in every agent command. Canonical 1.18.1 patch fixes Layer-1 stdout contamination, removes redundant persisted PATH snippets (H-S1), rewords start-process diagnostics, and extends engineering invariants (User Rules) with Node detect/recover; consumers re-sync in parallel after the amended plan merges."
 todos:
   - id: plan-review
     content: "Plan-only PR — original node session probe backport plan review (superseded by convergence-plan-expansion)"
@@ -24,10 +24,10 @@ todos:
     content: "Manual gate (Resumes, no PR): H-A0, H-A1 (same-command recovery + NODE_OPTIONS execPath), H-A2, H-S1 (snippet necessity). Evidence recorded in Amendment 2026-12-14 (bc-1e9e545a); snippet removal authorized"
     status: completed
   - id: canonical-patch-release-1.18.1
-    content: "PR (cursor-team-marketplace): Layer-1 diagnostics to stderr, remove persist_session_path snippets (H-S1), start-process WARN wording, canonical AGENTS block template, docs, tests B1–B9/D15′/A-D1–3, team-harness 1.18.1"
+    content: "PR (cursor-team-marketplace): Layer-1 diagnostics to stderr, remove persist_session_path snippets (H-S1), start-process WARN wording, engineering invariants Node guidance, docs, tests B1–B9/D15′/A-D1–3, team-harness 1.18.1"
     status: completed
   - id: consumer-resync-1.18.1
-    content: "PRs (one per consumer, PARALLEL, one cloud agent per repo): renovate, portfolio, codenames, resumes (+AGENTS block), editorial, savepoints-lite — re-vendor canonical 1.18.1, retarget stdout assertions, update C3/C7 hashes"
+    content: "PRs (one per consumer, PARALLEL, one cloud agent per repo): renovate, portfolio, codenames, resumes, editorial, savepoints-lite — re-vendor canonical 1.18.1, retarget stdout assertions, update C3 script hashes"
     status: pending
   - id: editorial-migration
     content: "PR (editorial-workflow): re-vendor Layer-1, canonical start, exec sessionStart wrapper, blocking hook wait"
@@ -121,7 +121,7 @@ isProject: false
 - **Required PATH correction** is explicit in `environment.json` **`start`** and applicable terminals (lifecycle processes this harness controls) and covered by consumer config tests. **Ordinary agent commands are platform-controlled and are not guaranteed to resolve the pinned Node.**
 - **Node provisioning** and **PATH correction** decided separately from baseline evidence: matching installed Node major does **not** exempt a repo from explicit PATH correction for **`start`** / terminals when their resolution is wrong.
 - **Detection and recovery:** in every repo that pins Node, hosted evidence shows the ordinary-shell mismatch is **detected** (pin vs `node -v`) and **recoverable** by sourcing `scripts/cloud-agent-session-path.sh` in the **same command invocation** (resolved `/usr/local/bin/node` of the pinned major, including npm children, verified with `npm_node_execpath` and the NODE_OPTIONS execPath probe). Non-persistence between independent commands is **recorded**. No criterion requires automatic correction in every agent command.
-- **Canonical AGENTS block:** every Node-pinned consumer's `AGENTS.md` carries the byte-identical canonical block from team-harness (`cloud-agent-node-agents-section.md`).
+- **Node detect/recover instructions:** centralized in [`docs/engineering-invariants.md`](../../docs/engineering-invariants.md); operators regenerate User Rules (`npm run generate:engineering-invariants-local`). Per-repo `AGENTS.md` may carry repo-specific notes but does not byte-sync a team-harness block.
 - **Diagnostics scope:** start-process diagnostics (log, compare line, exec-daemon WARN) describe the **start process only** and are never accepted as evidence of ordinary-shell resolution.
 - **Layer-1 stdout contract:** lifecycle/hook scripts write diagnostics to **stderr**; stdout is reserved for callers (machine-readable output).
 - **Every migrated repository** has hosted **hook execution** recorded as **verified**, **failed**, or **unverified** — **separately** from **downstream completion** and from **actual Node runtime** (pinned / platform / mixed) — convergence claims and normal **plan-closure** are blocked while any applicable repo remains **unverified** (failed may ship only with documented exception in the evidence doc).
@@ -184,7 +184,7 @@ isProject: false
 | ------- | -------- |
 | **1.17.1 (shipped)** | `cloud-agent-start.sh` sources session-path internally; compare line shipped. |
 | **1.18.0 (shipped)** | **Breaking consumer wiring:** start no longer sources session-path; PATH + strong reorder session-path; install sudo merge; diagnostic isolation. Consumers migrate **atomically** (scripts + `environment.json` + tests + docs) to **one** canonical release tag. |
-| **1.18.1 (this amendment)** | **Patch:** Layer-1 stdout → stderr; remove redundant persist snippets; start WARN describes start process only; canonical AGENTS block template; detect/recover acceptance; isolated-clone hosted method for round 3. **No** `environment.json` wiring change. |
+| **1.18.1 (this amendment)** | **Patch:** Layer-1 stdout → stderr; remove redundant persist snippets; start WARN describes start process only; engineering invariants Node detect/recover; behavioral A-D1–A-D2 acceptance; isolated-clone hosted method for round 3. **No** `environment.json` wiring change. |
 
 Evaluate **1.18.0** (not patch) in **`canonical-lifecycle-release`** because start wiring contract changes. **1.18.1** is a focused patch in **`canonical-patch-release-1.18.1`**.
 
@@ -279,8 +279,8 @@ Each consumer implementation PR must include in the description:
 4. **sessionStart:** `.cursor/hooks/ensure-git-hooks.sh` is **exec-only** wrapper to `scripts/session-ensure-git-hooks.sh` (no duplicate full implementation under `.cursor/hooks/`).
 5. **Repository verification:** run the repo’s documented check recipe (minimum commands listed per slice).
 6. **`## Hosted baseline evidence`** (Renovate and Resumes only): full operator baseline paste block (same text as supplied in the migration agent prompt). The tracked evidence doc is a **later** durable copy in **`convergence-audit`**, not an input to opening the migration PR.
-7. **Node-pinned repos only:** canonical AGENTS block present and byte-identical to team-harness template (**C7**). Correct overclaims (e.g. Codenames AGENTS.md lines 33 and 66) in the same re-sync PR.
-8. Any test asserting Layer-1 diagnostics on **stdout** is retargeted to **stderr** (**X-1**).
+7. Any test asserting Layer-1 diagnostics on **stdout** is retargeted to **stderr** (**X-1**).
+8. **Optional (same re-sync PR):** remove ordinary-shell PATH overclaims in repo `AGENTS.md` (e.g. Codenames lines 33 and 66); no byte-sync contract to team-harness.
 
 **`consumer-resync-1.18.1` contract:** same items with canonical merge SHA **1.18.1**; grep each repo for stdout assertion strings (`Restored core.hooksPath`, `Skipping husky install`, etc.). Hosted H-A0/H-A1/H-A3 evidence is **not** required to open or merge consumer re-sync PRs (collected in **`hosted-verification-gate` round 3**).
 
@@ -362,7 +362,7 @@ Multi-slice plans stack **execution order**, not Git branches. Integration branc
 **Patch phase (1.18.1 — after amended plan merges):**
 
 - **`hosted-path-probe`** (Resumes manual gate) may run **before or alongside** **`canonical-patch-release-1.18.1`**; prerequisite evidence is recorded in **Amendment 2026-12-14** (H-A1, H-S1 complete).
-- **`consumer-resync-1.18.1`** (six repos) runs **in parallel** after **`canonical-patch-release-1.18.1`** merges and validates; **no ordering** between consumers (one cloud agent per repo). **Consumer PR acceptance is local/CI only** (vendored hashes, AGENTS block test, stdout retargeting, etc.) — **not** hosted H-A0/H-A1/H-A3 per repo.
+- **`consumer-resync-1.18.1`** (six repos) runs **in parallel** after **`canonical-patch-release-1.18.1`** merges and validates; **no ordering** between consumers (one cloud agent per repo). **Consumer PR acceptance is local/CI only** (vendored script hashes, stdout retargeting, etc.) — **not** hosted H-A0/H-A1/H-A3 per repo.
 - **`hosted-verification-gate`** **round 3** starts only after **every** re-sync merges and **each** repo has a **new** environment Build; round 3 collects **per-repo** hosted H-A0, H-A1, H-A2, H-A3 (pinned repos), and H-C1.
 
 ```mermaid
@@ -477,13 +477,13 @@ All D1–D11 cases: **behavioural** (isolated temp repo, stub session-path + `en
 | B8 | `session-ensure-git-hooks.sh` | exit 0; banners stderr only |
 | B9 | Static guard unredirected echo/printf | supplementary; B1–B5 are proof |
 
-### Detection / AGENTS block (`canonical-patch-release-1.18.1` + consumer **C7**)
+### Detection / recovery (`canonical-patch-release-1.18.1`)
 
 | ID | Case | Pass condition |
 | -- | ------ | -------------- |
 | A-D1 | Detection one-liner | platform PATH → mismatch; same-command source → match; comment/`v` pin parsing |
 | A-D2 | Non-persistence | second independent `bash -c` → mismatch again |
-| A-D3 | Canonical block integrity | template exists; marker extract hash matches canonical file |
+| A-D3 | Engineering invariants | `docs/engineering-invariants.md` includes detect/recover; no ordinary-shell PATH overclaim |
 
 ### Hosted checks (manual — `hosted-path-probe` prerequisite on Resumes; **per-repo H-A\*** in round 3 after re-sync Builds)
 
@@ -499,8 +499,6 @@ Per-repo H-A0, H-A1, H-A2, and H-A3 (pinned repos) run in **`hosted-verification
 | H-S1 | Snippet necessity | **Prerequisite completed REDUNDANT** — removal ships in 1.18.1 |
 | H-C1 | Isolated-clone per repo | three verdicts + fence unchanged |
 | H-D | Start log / WARN wording | describes start process only |
-| H-N | AGENTS block | byte-identical in pinned repos |
-
 ### Consumer configuration
 
 | ID | Case | Assert |
@@ -511,7 +509,6 @@ Per-repo H-A0, H-A1, H-A2, and H-A3 (pinned repos) run in **`hosted-verification
 | C4 | sessionStart hook | Exec wrapper only |
 | C5 | Renovate | No test forbidding `cloud-agent` in `start` |
 | C6 | Product hooks | Savepoints capture hooks unchanged |
-| C7 | Canonical AGENTS block | Byte-equal to `cloud-agent-node-agents-section.md`; no ordinary-shell overclaim |
 | X-1 | Stdout assertions retargeted | e.g. portfolio `cloud-agent-hooks.test.ts` uses `stderr`; grep-clean in other repos |
 
 **Deferred (out of 1.18.1):** savepoints-lite parser hardening (`indexOf("[")` → first line `[`); optional `HUSKY=0` verify tweak.
@@ -563,7 +560,7 @@ Manual gates serve two distinct purposes:
 
 **Recommended authority:** Manual verification gate
 
-**Rationale:** Same-command recovery and snippet necessity (H-S1) must be demonstrated before AGENTS block ships and before snippet removal is bundled in 1.18.1.
+**Rationale:** Same-command recovery and snippet necessity (H-S1) must be demonstrated before snippet removal is bundled in 1.18.1.
 
 **Agent instruction:** Do not commit or open a PR. Session-local disposable files only (`/tmp`). Stop after recording H-A0, H-A1, H-A2, H-S1.
 
@@ -587,7 +584,7 @@ Manual gates serve two distinct purposes:
 
 **Prerequisite:** **`amend-plan-1.18.1-remediation`** merged; **`hosted-path-probe`** evidence satisfies H-A1 and H-S1.
 
-**Goal:** team-harness **1.18.1** per revision proposal: stderr on six Layer-1 sites; delete `persist_session_path`; `cloud-agent-node-agents-section.md` template; docs/skills; tests B1–B9, D15′, A-D1–A-D3; `plugin.json` 1.18.1.
+**Goal:** team-harness **1.18.1** per revision proposal: stderr on six Layer-1 sites; delete `persist_session_path`; engineering invariants Node guidance; docs/skills; tests B1–B9, D15′, A-D1–A-D3; `plugin.json` 1.18.1.
 
 **Acceptance:** Matrices B*, D15′, A-D*, I9 (no snippet writes); `npm test`; `sh scripts/check.sh`; savepoints-lite parser hardening **not** included.
 
@@ -597,7 +594,7 @@ Manual gates serve two distinct purposes:
 
 **Recommended authority:** Open PR only (one PR per repo; parallel)
 
-**Rationale:** Byte-copy canonical 1.18.1; AGENTS block for pinned repos; stdout test retarget; C3/C7 hashes.
+**Rationale:** Byte-copy canonical 1.18.1; stdout test retarget; C3 script hashes.
 
 **Agent instruction:** Do not merge. Do not edit the plan file. One cloud agent per repo.
 
@@ -605,9 +602,9 @@ Manual gates serve two distinct purposes:
 
 **Required repositories (each slice invocation):** one of `multipliers-dev/renovate-workflow`, `mastermichaelt/portfolio`, `multipliers-dev/codenames-ai-guesser`, `mastermichaelt/resumes`, `multipliers-dev/editorial-workflow`, `multipliers-dev/savepoints-lite` (write); marketplace read-only at 1.18.1 SHA.
 
-**Goal:** Re-vendor changed Layer-1 + `cloud-agent-start.sh` + install if snippet removal; AGENTS block + corrections (codenames :33,:66); portfolio stderr assertions; grep stdout strings in all repos; savepoints-lite `npm run verify` on npm 10.9.9 Build.
+**Goal:** Re-vendor changed Layer-1 + `cloud-agent-start.sh` + install if snippet removal; optional `AGENTS.md` overclaim fixes (codenames :33,:66); portfolio stderr assertions; grep stdout strings in all repos; savepoints-lite `npm run verify` on npm 10.9.9 Build.
 
-**Acceptance:** Consumer contract items 1–8 at **1.18.1** SHA satisfied via **local/CI** verification (C3/C7 byte hashes, AGENTS block extractor test when pinned, X-1 stdout→stderr retargeting, repo test/typecheck/verify recipe including savepoints-lite `npm run verify` on a valid Build). **Do not** require hosted H-A0/H-A1/H-A3 before opening or merging the consumer PR; per-repo hosted detection/recovery and clone hook runtime (H-A0–H-A3, H-C1) are recorded in **`hosted-verification-gate` round 3** after the re-sync merges and a **new** environment Build succeeds.
+**Acceptance:** Consumer contract items 1–8 at **1.18.1** SHA satisfied via **local/CI** verification (C3 byte hashes, X-1 stdout→stderr retargeting, repo test/typecheck/verify recipe including savepoints-lite `npm run verify` on a valid Build). **Do not** require hosted H-A0/H-A1/H-A3 before opening or merging the consumer PR; per-repo hosted detection/recovery and clone hook runtime (H-A0–H-A3, H-C1) are recorded in **`hosted-verification-gate` round 3** after the re-sync merges and a **new** environment Build succeeds.
 
 ---
 
@@ -855,7 +852,7 @@ Authority: Open PR only — open PR; do not merge; mark canonical-patch-release-
 
 Topology: start from latest origin/main; branch represents only this slice; PR base must be main.
 
-Deliverables: team-harness 1.18.1 per Slice — canonical-patch-release-1.18.1; remove persist_session_path; stderr Layer-1; AGENTS template; tests B1–B9, D15′, A-D1–A-D3.
+Deliverables: team-harness 1.18.1 per Slice — canonical-patch-release-1.18.1; remove persist_session_path; stderr Layer-1; engineering invariants Node guidance; tests B1–B9, D15′, A-D1–A-D3.
 
 Verification: npm test; sh scripts/check.sh.
 ```
@@ -873,9 +870,9 @@ Topology: start from latest origin/main in target repo; branch represents only t
 
 Repositories: <one of renovate-workflow | portfolio | codenames-ai-guesser | resumes | editorial-workflow | savepoints-lite> — write; marketplace read-only at 1.18.1 SHA.
 
-Deliverables: Consumer contract items 1–8 at 1.18.1 SHA; C7 AGENTS block when pinned; X-1 stdout→stderr; codenames AGENTS :33/:66 fixes when applicable.
+Deliverables: Consumer contract items 1–8 at 1.18.1 SHA; X-1 stdout→stderr; optional codenames AGENTS :33/:66 overclaim fixes.
 
-Verification: repo documented local/CI test recipe (C3/C7/X-1); savepoints-lite npm run verify on valid Build. Hosted H-A0/H-A1/H-A3 per repo is round 3 only — not a prerequisite to open or merge this PR.
+Verification: repo documented local/CI test recipe (C3/X-1); savepoints-lite npm run verify on valid Build. Hosted H-A0/H-A1/H-A3 per repo is round 3 only — not a prerequisite to open or merge this PR.
 ```
 
 ### hosted-verification-gate

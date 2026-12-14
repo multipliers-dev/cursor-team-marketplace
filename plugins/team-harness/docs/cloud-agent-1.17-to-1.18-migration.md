@@ -48,6 +48,6 @@ Canonical merge SHA for `cmp` is recorded in the **`canonical-lifecycle-release`
 | **Layer-1 stdout** | Diagnostics from `ensure-hooks.sh`, `prepare-git-hooks.sh`, and `husky-shim-repair.sh` go to **stderr** only (stdout reserved for callers such as `npm pack --json`). |
 | **Install** | Removed `persist_session_path` profile.d / shell rc writes (hosted H-S1 **REDUNDANT**); existing snippets on old Builds are inert. |
 | **Start diagnostics** | Exec-daemon WARN and comments describe the **start process only**, not ordinary agent shells. |
-| **AGENTS block** | Node-pinned consumers vendor [`templates/cloud-agent-node-agents-section.md`](../templates/cloud-agent-node-agents-section.md) byte-identically (contract **C7**). |
+| **Agent instructions** | Detect/recover guidance lives in [`docs/engineering-invariants.md`](../../../docs/engineering-invariants.md); operators regenerate User Rules (`npm run generate:engineering-invariants-local`). No per-repo AGENTS block vendoring. |
 
 Re-vendor affected scripts from the **`canonical-patch-release-1.18.1`** merge commit; retarget any Layer-1 stdout test assertions to stderr.

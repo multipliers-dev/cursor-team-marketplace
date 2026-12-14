@@ -39,4 +39,4 @@ Savepoints Lite distribution: [savepoints-integration.md](docs/savepoints-integr
 
 **Plugin install alone does not wire `package.json` `prepare`, `.husky/` contents, or `.cursor/environment.json`.** When Cloud Agents are expected, wiring includes committed `environment.json` lifecycle and, when `.nvmrc` pins a newer major, Node-from-`.nvmrc` Build/session PATH — not only `prepare`. See `/cloud-hooks-bootstrap`.
 
-Node-pinned consumer repos paste [`templates/cloud-agent-node-agents-section.md`](templates/cloud-agent-node-agents-section.md) into `AGENTS.md` (detect + same-command recovery; no ordinary-shell PATH overclaim).
+Node detect + same-command recovery live in [`docs/engineering-invariants.md`](../../docs/engineering-invariants.md) (User Rules / `npm run generate:engineering-invariants-local`), not a vendored `AGENTS.md` block.
