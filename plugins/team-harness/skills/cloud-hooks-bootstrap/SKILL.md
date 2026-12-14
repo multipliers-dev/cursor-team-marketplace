@@ -79,7 +79,7 @@ Relative to the `team-harness` plugin root:
 | `scripts/format-after-edit.sh` | Optional Layer 2a: fail-open Prettier on agent-edited paths; copy to `.cursor/hooks/format.sh` + wire `afterFileEdit` — **agent ergonomics only**, not a Husky or pre-commit substitute |
 | `scripts/cloud-agent-session-path.sh` | Prepend `/usr/local/bin` on `PATH` (idempotent); safe to source repeatedly |
 | `scripts/cloud-agent-install.sh` | If PATH Node major ≠ `.nvmrc` major, extract the full official Node distribution prefix into `/usr/local`; persist session PATH; run declared dependency command |
-| `scripts/cloud-agent-start.sh` | Session PATH + Node probe log + blocking `ensure-hooks` (`ENSURE_HOOKS_MODE=wait`, default 120s) — **environment start must not return until the agent-hooks bridge is live** |
+| `scripts/cloud-agent-start.sh` | Session PATH + Node probe log + **compare line** (`[OK]` / `[MISMATCH]` / `[UNPINNED]` / `[INDETERMINATE]`; actual-first; reads `REPO_ROOT/.nvmrc`; diagnostic only) + blocking `ensure-hooks` (`ENSURE_HOOKS_MODE=wait`, default 120s) — **environment start must not return until the agent-hooks bridge is live** |
 
 ## One-time wiring checklist (per Husky repo)
 

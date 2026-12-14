@@ -50,20 +50,29 @@ resolve_nvmrc_expected() {
 node_major_from_ver() {
   _ver=$1
   case "$_ver" in
-    v[0-9]*.[0-9]* | v[0-9]*)
-      _major=$(printf '%s' "$_ver" | sed 's/^v//' | cut -d. -f1)
-      case "$_major" in
-        '' | *[!0-9]*)
-          return 1
-          ;;
-      esac
-      printf '%s' "$_major"
-      return 0
+    v[0-9]*.[0-9]*.[0-9]*)
+      _suffix=$(printf '%s' "$_ver" | sed 's/^v[0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*$//')
+      [ -n "$_suffix" ] && return 1
+      ;;
+    v[0-9]*.[0-9]*)
+      _suffix=$(printf '%s' "$_ver" | sed 's/^v[0-9][0-9]*\.[0-9][0-9]*$//')
+      [ -n "$_suffix" ] && return 1
+      ;;
+    v[0-9]*)
+      _suffix=$(printf '%s' "$_ver" | sed 's/^v[0-9][0-9]*$//')
+      [ -n "$_suffix" ] && return 1
       ;;
     *)
       return 1
       ;;
   esac
+  _major=$(printf '%s' "$_ver" | sed 's/^v//' | cut -d. -f1)
+  case "$_major" in
+    '' | *[!0-9]*)
+      return 1
+      ;;
+  esac
+  printf '%s' "$_major"
 }
 
 mkdir -p "$LOG_DIR"

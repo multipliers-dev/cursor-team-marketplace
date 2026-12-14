@@ -41,7 +41,18 @@ type Harness = {
   utilBin: string;
 };
 
-const UTIL_NAMES = ["dirname", "grep", "sed", "cut", "head", "tr", "date", "mkdir"] as const;
+const UTIL_NAMES = [
+  "sh",
+  "cat",
+  "dirname",
+  "grep",
+  "sed",
+  "cut",
+  "head",
+  "tr",
+  "date",
+  "mkdir",
+] as const;
 
 function provisionUtilBin(utilBin: string) {
   mkdirSync(utilBin, { recursive: true });
@@ -72,8 +83,8 @@ function writeExecutable(path: string, body: string) {
 function isolatedPath(h: Harness, nodeBin: "fake" | "none") {
   const parts =
     nodeBin === "fake"
-      ? [h.fakeBin, h.emptyBin, h.utilBin, "/bin"]
-      : [h.emptyBin, h.utilBin, "/bin"];
+      ? [h.fakeBin, h.emptyBin, h.utilBin]
+      : [h.emptyBin, h.utilBin];
   return parts.join(":");
 }
 
@@ -334,6 +345,19 @@ describe("cloud-agent-start probe (behavioural matrix)", () => {
     );
     runStart(h);
     expect(lastCompareLine(readLog(h))).toMatch(/\[INDETERMINATE\]/);
+  });
+
+  it("rejects v26.garbage — cannot yield [OK] against matching pin", () => {
+    const h = createHarness();
+    writeFileSync(join(h.repoRoot, ".nvmrc"), "26\n");
+    installFakeNode(
+      h.fakeBin,
+      '#!/usr/bin/env sh\nif [ "$1" = "-v" ]; then echo v26.garbage; fi\nexit 0\n'
+    );
+    runStart(h);
+    const line = lastCompareLine(readLog(h));
+    expect(line).toMatch(/\[INDETERMINATE\]/);
+    expect(line).not.toMatch(/\[OK\]/);
   });
 
   it("invokes node -v only once per start (log has single version line)", () => {
