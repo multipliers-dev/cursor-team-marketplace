@@ -27,8 +27,8 @@ todos:
     content: "PR (portfolio): byte-identical lifecycle trio + Layer-1; explicit session-path before start; drop forked install"
     status: pending
   - id: savepoints-migration
-    content: "PR (savepoints): canonical start only; remove session-path script; retain capture hooks"
-    status: pending
+    content: "Waived — savepoints hub archived; savepoints-lite-migration covers package consumers (no PR)"
+    status: cancelled
   - id: savepoints-lite-migration
     content: "PR (savepoints-lite): canonical start, Layer-1 re-vendor, exec sessionStart wrapper"
     status: pending
@@ -266,7 +266,6 @@ Each consumer implementation PR must include in the description:
 | editorial-migration | Open PR only | Implement in editorial-workflow; **stop** — do not edit plan file; do not merge. |
 | renovate-migration | Open PR only | Implement in renovate-workflow; **stop** — do not edit plan file; do not merge. |
 | portfolio-migration | Open PR only | Implement in portfolio; **stop** — do not edit plan file; do not merge. |
-| savepoints-migration | Open PR only | Implement in savepoints; **stop** — do not edit plan file; do not merge. |
 | savepoints-lite-migration | Open PR only | Implement in savepoints-lite; **stop** — do not edit plan file; do not merge. |
 | codenames-migration | Open PR only | Implement in codenames-ai-guesser; **stop** — do not edit plan file; do not merge. |
 | resumes-migration | Open PR only | Implement in resumes; **stop** — do not edit plan file; do not merge. |
@@ -282,7 +281,7 @@ Multi-slice plans stack **execution order**, not Git branches. Integration branc
 
 **Independence:** **`hosted-baseline-gate`** and **`canonical-lifecycle-release`** may proceed **in parallel** after **`convergence-plan-expansion`** (neither blocks the other).
 
-**Parallel consumer migrations** (after **`canonical-lifecycle-release`** merges): **`editorial-migration`**, **`portfolio-migration`**, **`savepoints-migration`**, **`savepoints-lite-migration`**, **`codenames-migration`**.
+**Parallel consumer migrations** (after **`canonical-lifecycle-release`** merges): **`editorial-migration`**, **`portfolio-migration`**, **`savepoints-lite-migration`**, **`codenames-migration`**. **`savepoints-migration`** is **waived** (archived hub; **`savepoints-lite-migration`** is the Savepoints track).
 
 **Gated consumers:** **`renovate-migration`** and **`resumes-migration`** require **(a)** merged **`canonical-lifecycle-release`** and **(b)** valid **operator-provided baseline paste** in the migration prompt (copied into the PR body). Baseline gate work may overlap canonical work. **`hosted-baseline-gate` frontmatter may remain `pending`** while those migrations proceed — see **Gate execution readiness vs frontmatter**.
 
@@ -292,7 +291,7 @@ flowchart TD
   plan[convergence-plan-expansion]
   base[hosted-baseline-gate]
   canon[canonical-lifecycle-release 1.18.0]
-  par[Parallel migrations editorial portfolio savepoints savepoints-lite codenames]
+  par[Parallel migrations editorial portfolio savepoints-lite codenames]
   gated[renovate resumes migrations]
   host[hosted-verification-gate]
   audit[convergence-audit evidence doc]
@@ -508,11 +507,9 @@ Manual gates serve two distinct purposes:
 
 ## Slice — savepoints-migration
 
-**Recommended authority:** Open PR only
+**Status: waived (2026-12-14).** The **savepoints** hub repository is effectively archived; **`savepoints-lite-migration`** carries Cloud lifecycle for the published package and marketplace path. Do not open a savepoints hub PR.
 
-**Rationale:** Savepoints needs canonical compare+hook start only; session-path and custom install are unnecessary on image Node.
-
-**Agent instruction:** Do not merge. Stop after opening the PR. Do not edit the plan file.
+**Rationale (historical):** Savepoints needs canonical compare+hook start only; session-path and custom install are unnecessary on image Node.
 
 **Prerequisite:** `canonical-lifecycle-release` merged.
 
@@ -582,7 +579,7 @@ Manual gates serve two distinct purposes:
 
 **Prerequisite:** All applicable `*-migration` slices **merged** (or explicitly cancelled with documented exception in audit).
 
-**Acceptance:** Per **migrated repository** row (editorial, portfolio, savepoints, savepoints-lite, codenames, renovate, resumes — each applicable): hook execution **verified** / **failed** / **unverified**; no convergence claim while any applicable repo is **unverified**. Operator paste per **Manual gate evidence handoff**.
+**Acceptance:** Per **migrated repository** row (editorial, portfolio, savepoints-lite, codenames, renovate, resumes — each applicable; **savepoints hub waived**): hook execution **verified** / **failed** / **unverified**; no convergence claim while any applicable repo is **unverified**. Operator paste per **Manual gate evidence handoff**.
 
 **Operator responsibilities:**
 
@@ -720,19 +717,7 @@ Verification: npm test; npm run lint; npm run typecheck.
 
 ### savepoints-migration
 
-```text
-@multipliers-dev/cursor-team-marketplace/.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
-
-Implement savepoints-migration only in savepoints. Prerequisite: canonical-lifecycle-release merged (document SHA). Do not edit the plan file.
-
-Authority: Open PR only — open PR; do not merge; stop after PR is open.
-
-Topology: start from latest origin/main in savepoints; branch represents only this slice; PR base must be main.
-
-Deliverables: Consumer migration contract; canonical start only; remove session-path script; preserve capture hooks; D4/D6/D11; P9; C2/C3/C4/C6.
-
-Verification: npm test; npm run verify.
-```
+*(Waived — do not execute. Use **savepoints-lite-migration** only.)*
 
 ### savepoints-lite-migration
 
