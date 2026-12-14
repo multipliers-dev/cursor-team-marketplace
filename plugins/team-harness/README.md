@@ -29,7 +29,7 @@ Copy into a target repo during one-time bootstrap — locate scripts in the inst
 | `scripts/session-ensure-git-hooks.sh` | `sessionStart`: wait-rechain on Cloud, verify runnable shims, repair/warn (fail-open session)              |
 | `scripts/format-after-edit.sh`        | Optional Layer 2a: fail-open Prettier on agent edits (copy to `.cursor/hooks/format.sh`)                 |
 | `scripts/cloud-agent-session-path.sh` | Reorder PATH — `${CLOUD_AGENT_NODE_PREFIX:-/usr/local}/bin` first (idempotent) |
-| `scripts/cloud-agent-install.sh`      | `REPO_ROOT/.nvmrc` major → prefix install + persist PATH; declared dependency command at `REPO_ROOT` |
+| `scripts/cloud-agent-install.sh`      | `REPO_ROOT/.nvmrc` major → prefix install; declared dependency command at `REPO_ROOT` |
 | `scripts/cloud-agent-start.sh`        | Node probe log + **compare line** (diagnostic only) + exec-daemon WARN + blocking `ensure-hooks` (wait mode, default 120s); **does not** source session-path — compose explicitly in `environment.json` when required ([migration](docs/cloud-agent-1.17-to-1.18-migration.md)) |
 | `scripts/validate-plans.ts` + `scripts/lib/plan-validate.ts` | Canonical validator source (marketplace dev/CI via `npm run validate:plans`; consumers use npm package — see [docs/plan-validation.md](docs/plan-validation.md)) |
 
@@ -38,3 +38,5 @@ Published CLI for consumers: `@multipliers-dev/plan-validator` in [packages/plan
 Savepoints Lite distribution: [savepoints-integration.md](docs/savepoints-integration.md). Canonical skills are vendored under `vendor/savepoints-lite/` (synced from the root devDependency pin).
 
 **Plugin install alone does not wire `package.json` `prepare`, `.husky/` contents, or `.cursor/environment.json`.** When Cloud Agents are expected, wiring includes committed `environment.json` lifecycle and, when `.nvmrc` pins a newer major, Node-from-`.nvmrc` Build/session PATH — not only `prepare`. See `/cloud-hooks-bootstrap`.
+
+Node-pinned consumer repos paste [`templates/cloud-agent-node-agents-section.md`](templates/cloud-agent-node-agents-section.md) into `AGENTS.md` (detect + same-command recovery; no ordinary-shell PATH overclaim).

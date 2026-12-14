@@ -359,9 +359,10 @@ exit 1
     ).toBe(true);
   });
 
-  it("I9 — persist_session_path writes team-harness markers to shell rc", () => {
+  it("I9 — install does not write persisted PATH snippets (H-S1 removal)", () => {
     const source = readFileSync(canonicalInstall, "utf8");
     expect(source).toContain('MARKER="team-harness-cloud-node-path"');
-    expect(source).toContain("persist_session_path");
+    expect(source).not.toContain("persist_session_path");
+    expect(source).not.toContain("/etc/profile.d/");
   });
 });

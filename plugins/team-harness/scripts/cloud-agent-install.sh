@@ -2,7 +2,7 @@
 # Portable Cloud Agent install (team-harness marketplace primitive).
 # When REPO_ROOT/.nvmrc pins a newer Node major than PATH, extract the full official Node
 # distribution prefix (bin + lib/node_modules + symlinks) into CLOUD_AGENT_NODE_PREFIX,
-# persist session PATH, then run the declared dependency command with cwd REPO_ROOT.
+# then run the declared dependency command with cwd REPO_ROOT.
 #
 # Contract: require CLOUD_AGENT_INSTALL_CMD or accept the command as arguments.
 # Fail clearly if absent. Do not infer npm/pnpm/workspace layout.
@@ -17,7 +17,6 @@ REPO_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)
 . "$SCRIPT_DIR/cloud-agent-session-path.sh"
 
 MARKER="team-harness-cloud-node-path"
-PROFILE_SNIPPET="/etc/profile.d/${MARKER}.sh"
 
 read_nvmrc_major() {
   if [ ! -f "${REPO_ROOT}/.nvmrc" ]; then
@@ -106,29 +105,6 @@ install_node_major() {
   rm -rf "$_tmpdir"
 }
 
-persist_session_path() {
-  _prefix=${CLOUD_AGENT_NODE_PREFIX:-/usr/local}
-  _profile_line="case \":\${PATH}:\" in *:${_prefix}/bin:*) ;; *) export PATH=\"${_prefix}/bin:\${PATH}\" ;; esac"
-
-  if [ -w /etc/profile.d ] 2>/dev/null; then
-    printf '%s\n' "# ${MARKER}" "$_profile_line" >"$PROFILE_SNIPPET"
-    chmod 644 "$PROFILE_SNIPPET" 2>/dev/null || true
-  elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
-    printf '%s\n' "# ${MARKER}" "$_profile_line" | sudo -n tee "$PROFILE_SNIPPET" >/dev/null
-    sudo -n chmod 644 "$PROFILE_SNIPPET" 2>/dev/null || true
-  fi
-
-  for _rc in "$HOME/.bashrc" "$HOME/.zshrc"; do
-    if [ -f "$_rc" ] && grep -q "$MARKER" "$_rc" 2>/dev/null; then
-      continue
-    fi
-    {
-      printf '\n# %s\n' "$MARKER"
-      printf '%s\n' "$_profile_line"
-    } >>"$_rc"
-  done
-}
-
 maybe_install_node_from_nvmrc() {
   set +e
   _target_major=$(read_nvmrc_major)
@@ -146,7 +122,6 @@ maybe_install_node_from_nvmrc() {
     return 0
   fi
   install_node_major "$_target_major"
-  persist_session_path
   # shellcheck source=/dev/null
   . "$SCRIPT_DIR/cloud-agent-session-path.sh"
 }

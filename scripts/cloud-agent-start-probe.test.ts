@@ -395,7 +395,7 @@ describe("cloud-agent-start probe (behavioural matrix)", () => {
     expect(result.status).toBe(1);
   });
 
-  it("D15 — exec-daemon node emits WARN on stderr", () => {
+  it("D15′ — exec-daemon node emits WARN scoped to start process on stderr", () => {
     const h = createHarness();
     const execDir = join(h.repoRoot, "exec-daemon");
     mkdirSync(execDir, { recursive: true });
@@ -411,6 +411,7 @@ describe("cloud-agent-start probe (behavioural matrix)", () => {
       pathOverride: `${execDir}:${h.fakeBin}:${h.emptyBin}:${h.utilBin}`,
     });
     expect(result.stderr).toContain("WARN: node still resolves via /exec-daemon");
+    expect(result.stderr).toContain("start process");
     expect(readLog(h)).toContain("exec-daemon/node");
   });
 

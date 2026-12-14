@@ -25,7 +25,7 @@ todos:
     status: completed
   - id: canonical-patch-release-1.18.1
     content: "PR (cursor-team-marketplace): Layer-1 diagnostics to stderr, remove persist_session_path snippets (H-S1), start-process WARN wording, canonical AGENTS block template, docs, tests B1–B9/D15′/A-D1–3, team-harness 1.18.1"
-    status: pending
+    status: completed
   - id: consumer-resync-1.18.1
     content: "PRs (one per consumer, PARALLEL, one cloud agent per repo): renovate, portfolio, codenames, resumes (+AGENTS block), editorial, savepoints-lite — re-vendor canonical 1.18.1, retarget stdout assertions, update C3/C7 hashes"
     status: pending
