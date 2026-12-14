@@ -1,6 +1,6 @@
 # Cloud Agent lifecycle: 1.17.1 → 1.18.0
 
-Consumer repos that vendored team-harness **1.17.1** `cloud-agent-start.sh` must migrate **atomically** (scripts + `environment.json` + tests + docs) to **1.18.0**.
+Consumer repos that vendored team-harness **1.17.1** `cloud-agent-start.sh` must migrate **atomically** (lifecycle scripts + `environment.json` + consumer tests + docs) to **1.18.0**. **Scripts-only upgrades are insufficient** when PATH correction is required: `persist_session_path` prepends only when `prefix/bin` is absent from PATH; it does not reorder ahead of `/exec-daemon`. Consumers must adopt explicit session-path composition in `start` (and applicable terminals) in the same change set as the byte-copied scripts.
 
 ## Breaking wiring change
 

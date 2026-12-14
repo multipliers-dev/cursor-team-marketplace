@@ -90,12 +90,16 @@ install_node_major() {
     rm -rf "$_tmpdir"
     exit 1
   fi
-  if install -d "$_prefix" 2>/dev/null; then
+  if [ -w "$_prefix" ] 2>/dev/null; then
+    install -d "$_prefix" 2>/dev/null || true
     cp -a "$_extracted/." "$_prefix/"
-  elif command -v sudo >/dev/null 2>&1 && sudo -n install -d "$_prefix" 2>/dev/null; then
-    sudo cp -a "$_extracted/." "$_prefix/"
+  elif [ ! -e "$_prefix" ] && install -d "$_prefix" 2>/dev/null && [ -w "$_prefix" ]; then
+    cp -a "$_extracted/." "$_prefix/"
+  elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+    sudo -n install -d "$_prefix"
+    sudo -n cp -a "$_extracted/." "$_prefix/"
   else
-    echo "error: cannot install Node to ${_prefix}: not creatable/writable and passwordless sudo unavailable" >&2
+    echo "error: cannot install Node to ${_prefix}: not writable/creatable and passwordless sudo unavailable" >&2
     rm -rf "$_tmpdir"
     exit 1
   fi
@@ -110,8 +114,8 @@ persist_session_path() {
     printf '%s\n' "# ${MARKER}" "$_profile_line" >"$PROFILE_SNIPPET"
     chmod 644 "$PROFILE_SNIPPET" 2>/dev/null || true
   elif command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
-    printf '%s\n' "# ${MARKER}" "$_profile_line" | sudo tee "$PROFILE_SNIPPET" >/dev/null
-    sudo chmod 644 "$PROFILE_SNIPPET" 2>/dev/null || true
+    printf '%s\n' "# ${MARKER}" "$_profile_line" | sudo -n tee "$PROFILE_SNIPPET" >/dev/null
+    sudo -n chmod 644 "$PROFILE_SNIPPET" 2>/dev/null || true
   fi
 
   for _rc in "$HOME/.bashrc" "$HOME/.zshrc"; do

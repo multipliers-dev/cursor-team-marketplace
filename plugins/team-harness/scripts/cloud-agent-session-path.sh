@@ -9,7 +9,6 @@
 
 team_harness_cloud_reorder_path() {
   _prefix=${CLOUD_AGENT_NODE_PREFIX:-/usr/local}
-  [ -n "$_prefix" ] || return 1
   _bin_dir="${_prefix}/bin"
   _out=""
   _saved_ifs=$IFS

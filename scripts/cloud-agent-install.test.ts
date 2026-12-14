@@ -61,16 +61,83 @@ exit 0
   writeExecutable(join(binDir, "node"), body);
 }
 
-function installFakeCurlTarball(fakeBin: string, tarball: string) {
+function nodeBundlePlatform() {
+  return process.arch === "arm64" || process.arch === "aarch64" ? "linux-arm64" : "linux-x64";
+}
+
+function buildStubTarball(repo: string, major = 20): string {
+  const platform = nodeBundlePlatform();
+  const version = `v${major}.0.0`;
+  const bundleName = `node-${version}-${platform}`;
+  const bundlesDir = join(repo, "bundles");
+  const bundleRoot = join(bundlesDir, bundleName);
+  mkdirSync(join(bundleRoot, "bin"), { recursive: true });
+  writeExecutable(join(bundleRoot, "bin", "node"), `#!/bin/sh\necho ${version}\n`);
+  const tarball = join(bundlesDir, `${bundleName}.tar.xz`);
+  execFileSync("tar", ["-cJf", tarball, "-C", bundlesDir, bundleName]);
+  return tarball;
+}
+
+function installFakeCurl(fakeBin: string, tarball: string, indexMajor = 20) {
   writeExecutable(
     join(fakeBin, "curl"),
     `#!/usr/bin/env sh
 case " $* " in
-  *index.json*) printf '%s\\n' '[{"version":"v20.0.0"}]'; exit 0 ;;
+  *index.json*) printf '%s\\n' '[{"version":"v${indexMajor}.0.0"}]'; exit 0 ;;
 esac
 cat "${tarball}"
 `
   );
+}
+
+function sudoStubBody(logFile: string, cpChmodDest: boolean): string {
+  const chmodBlock = cpChmodDest
+    ? `_dest=""
+for _arg in "$@"; do
+  _dest="$_arg"
+done
+chmod u+rwx "$_dest" 2>/dev/null || true
+unset _dest _arg
+`
+    : "";
+  return `#!/usr/bin/env sh
+log="${logFile}"
+if [ "$1" = "-n" ]; then shift; fi
+printf 'sudo %s\\n' "$*" >> "$log"
+case "$1" in
+true) exit 0 ;;
+install)
+  shift
+  exec /usr/bin/install -d "$@"
+  ;;
+cp)
+  shift
+  ${chmodBlock}
+  exec /bin/cp "$@"
+  ;;
+tee)
+  shift
+  _target="$1"
+  case "$_target" in
+  /etc/profile.d/*)
+    mkdir -p "\${HOME}/.th-profile.d"
+    _target="\${HOME}/.th-profile.d/team-harness-cloud-node-path.sh"
+    ;;
+  esac
+  cat > "$_target"
+  exit 0
+  ;;
+chmod)
+  shift
+  exec /bin/chmod "$@"
+  ;;
+esac
+exit 1
+`;
+}
+
+function installRecordingSudo(fakeBin: string, logFile: string, opts: { cpChmodDest?: boolean }) {
+  writeExecutable(join(fakeBin, "sudo"), sudoStubBody(logFile, Boolean(opts.cpChmodDest)));
 }
 
 describe("cloud-agent-install (behavioural matrix I*)", () => {
@@ -94,6 +161,32 @@ describe("cloud-agent-install (behavioural matrix I*)", () => {
     expect(result.stdout).toContain("Node major 26 already on PATH");
   });
 
+  it("I2 — Node major mismatch triggers provisioning", () => {
+    const { repo, scripts } = seedRepo();
+    writeFileSync(join(repo, ".nvmrc"), "20\n");
+    const fakeBin = join(repo, "fake-bin");
+    mkdirSync(fakeBin, { recursive: true });
+    installFakeNode(fakeBin, "22");
+    const prefix = join(repo, "provisioned");
+    const tarball = buildStubTarball(repo, 20);
+    installFakeCurl(fakeBin, tarball, 20);
+
+    const result = spawnSync("sh", [join(scripts, "cloud-agent-install.sh"), "touch", "i2.marker"], {
+      cwd: repo,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        HOME: repo,
+        PATH: `${fakeBin}:/usr/bin:/bin`,
+        CLOUD_AGENT_NODE_PREFIX: prefix,
+      },
+    });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("Installing Node");
+    expect(existsSync(join(prefix, "bin", "node"))).toBe(true);
+    expect(readFileSync(join(repo, "i2.marker"), "utf8")).toBeDefined();
+  });
+
   it("I4 — absent creatable CLOUD_AGENT_NODE_PREFIX installs without sudo", () => {
     const { repo, scripts } = seedRepo();
     const prefix = join(repo, "layers", "absent-prefix");
@@ -102,18 +195,8 @@ describe("cloud-agent-install (behavioural matrix I*)", () => {
     const fakeBin = join(repo, "fake-bin");
     mkdirSync(fakeBin, { recursive: true });
     installFakeNode(fakeBin, "22");
-
-    const platform =
-      process.arch === "arm64" || process.arch === "aarch64" ? "linux-arm64" : "linux-x64";
-    const version = "v20.0.0";
-    const bundleName = `node-${version}-${platform}`;
-    const bundlesDir = join(repo, "bundles");
-    const bundleRoot = join(bundlesDir, bundleName);
-    mkdirSync(join(bundleRoot, "bin"), { recursive: true });
-    writeExecutable(join(bundleRoot, "bin", "node"), "#!/bin/sh\necho v20.0.0\n");
-    const tarball = join(bundlesDir, `${bundleName}.tar.xz`);
-    execFileSync("tar", ["-cJf", tarball, "-C", bundlesDir, bundleName]);
-    installFakeCurlTarball(fakeBin, tarball);
+    const tarball = buildStubTarball(repo, 20);
+    installFakeCurl(fakeBin, tarball, 20);
 
     const result = spawnSync("sh", [join(scripts, "cloud-agent-install.sh"), "touch", "done.marker"], {
       cwd: repo,
@@ -129,6 +212,73 @@ describe("cloud-agent-install (behavioural matrix I*)", () => {
     expect(result.stdout + result.stderr).not.toMatch(/\bsudo\b/);
     expect(existsSync(join(prefix, "bin", "node"))).toBe(true);
     expect(readFileSync(join(repo, "done.marker"), "utf8")).toBeDefined();
+  });
+
+  it("I5 — existing non-writable prefix triggers privileged installation", () => {
+    const { repo, scripts } = seedRepo();
+    const prefix = join(repo, "locked-prefix");
+    mkdirSync(prefix, { recursive: true });
+    chmodSync(prefix, 0o555);
+    writeFileSync(join(repo, ".nvmrc"), "20\n");
+    const fakeBin = join(repo, "fake-bin");
+    mkdirSync(fakeBin, { recursive: true });
+    installFakeNode(fakeBin, "22");
+    const tarball = buildStubTarball(repo, 20);
+    installFakeCurl(fakeBin, tarball, 20);
+    const sudoLog = join(repo, "sudo.log");
+    installRecordingSudo(fakeBin, sudoLog, { cpChmodDest: true });
+
+    const result = spawnSync("sh", [join(scripts, "cloud-agent-install.sh"), "touch", "i5.marker"], {
+      cwd: repo,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        HOME: repo,
+        PATH: `${fakeBin}:/usr/bin:/bin`,
+        CLOUD_AGENT_NODE_PREFIX: prefix,
+      },
+    });
+    expect(result.status).toBe(0);
+    const sudoLogText = readFileSync(sudoLog, "utf8");
+    expect(sudoLogText).toMatch(/sudo true/);
+    expect(sudoLogText).toMatch(/sudo install -d/);
+    expect(sudoLogText).toMatch(/sudo cp -a/);
+    expect(existsSync(join(prefix, "bin", "node"))).toBe(true);
+  });
+
+  it("I6 — privileged installation unavailable fails clearly", () => {
+    const { repo, scripts } = seedRepo();
+    const prefix = join(repo, "locked-prefix");
+    mkdirSync(prefix, { recursive: true });
+    chmodSync(prefix, 0o555);
+    writeFileSync(join(repo, ".nvmrc"), "20\n");
+    const fakeBin = join(repo, "fake-bin");
+    mkdirSync(fakeBin, { recursive: true });
+    installFakeNode(fakeBin, "22");
+    const tarball = buildStubTarball(repo, 20);
+    installFakeCurl(fakeBin, tarball, 20);
+    writeExecutable(
+      join(fakeBin, "sudo"),
+      `#!/usr/bin/env sh
+if [ "$1" = "-n" ]; then shift; fi
+[ "$1" = "true" ] && exit 1
+exit 1
+`
+    );
+
+    const result = spawnSync("sh", [join(scripts, "cloud-agent-install.sh"), "touch", "i6.marker"], {
+      cwd: repo,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        HOME: repo,
+        PATH: `${fakeBin}:/usr/bin:/bin`,
+        CLOUD_AGENT_NODE_PREFIX: prefix,
+      },
+    });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("passwordless sudo unavailable");
+    expect(existsSync(join(repo, "i6.marker"))).toBe(false);
   });
 
   it("I3 — invalid .nvmrc exits non-zero", () => {
@@ -194,12 +344,6 @@ describe("cloud-agent-install (behavioural matrix I*)", () => {
     });
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("Node major 26 already on PATH");
-  });
-
-  it("I5 — privileged install fallback present (behavioural: sudo path when install -d fails)", () => {
-    const source = readFileSync(canonicalInstall, "utf8");
-    expect(source).toContain("sudo -n install -d");
-    expect(source).toContain("sudo cp -a");
   });
 
   it("I9 — persist_session_path writes team-harness markers to shell rc", () => {
