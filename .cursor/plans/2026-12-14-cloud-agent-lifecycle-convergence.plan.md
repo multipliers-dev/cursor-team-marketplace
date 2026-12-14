@@ -1,6 +1,6 @@
 ---
 name: Cloud Agent lifecycle convergence
-overview: "Byte-identical team-harness Cloud lifecycle + Layer-1 scripts across applicable consumers. Shipped 1.17.1 compare probe (PR #82); canonical 1.18.x removes auto PATH sourcing, merges Codenames PATH + portfolio sudo install, best-effort diagnostics. Explicit PATH via environment shell composition; CLOUD_AGENT_INSTALL_CMD wrappers only. Hosted baseline gate runs in parallel with canonical release; only Renovate and Resumes migrations require baseline evidence plus merged canonical SHA."
+overview: "Byte-identical team-harness Cloud lifecycle + Layer-1 scripts across applicable consumers. Shipped 1.17.1 compare probe (PR #82); canonical 1.18.0 merged (PR #85 lineage). Ordinary agent shells are platform-controlled; the harness makes the expected Node environment available, observable and recoverable (detect + same-command recovery) rather than guaranteeing PATH correction in every agent command. Canonical 1.18.1 patch fixes Layer-1 stdout contamination, removes redundant persisted PATH snippets (H-S1), rewords start-process diagnostics, and ships a canonical AGENTS block; consumers re-sync in parallel after the amended plan merges."
 todos:
   - id: plan-review
     content: "Plan-only PR — original node session probe backport plan review (superseded by convergence-plan-expansion)"
@@ -17,6 +17,18 @@ todos:
   - id: canonical-lifecycle-release
     content: "PR (cursor-team-marketplace): canonical install/session-path/start + Layer-1 alignment tests, diagnostic isolation, skills/templates/docs, team-harness 1.18.0"
     status: completed
+  - id: amend-plan-1.18.1-remediation
+    content: "Plan-only PR — amend this plan for Michael-accepted revised remediation (team-harness 1.18.1 scope, hosted evidence, round-3 gate)"
+    status: in_progress
+  - id: hosted-path-probe
+    content: "Manual gate (Resumes, no PR): H-A0, H-A1 (same-command recovery + NODE_OPTIONS execPath), H-A2, H-S1 (snippet necessity). Evidence recorded in Amendment 2026-12-14 (bc-1e9e545a); snippet removal authorized"
+    status: completed
+  - id: canonical-patch-release-1.18.1
+    content: "PR (cursor-team-marketplace): Layer-1 diagnostics to stderr, remove persist_session_path snippets (H-S1), start-process WARN wording, canonical AGENTS block template, docs, tests B1–B9/D15′/A-D1–3, team-harness 1.18.1"
+    status: pending
+  - id: consumer-resync-1.18.1
+    content: "PRs (one per consumer, PARALLEL, one cloud agent per repo): renovate, portfolio, codenames, resumes (+AGENTS block), editorial, savepoints-lite — re-vendor canonical 1.18.1, retarget stdout assertions, update C3/C7 hashes"
+    status: pending
   - id: editorial-migration
     content: "PR (editorial-workflow): re-vendor Layer-1, canonical start, exec sessionStart wrapper, blocking hook wait"
     status: pending
@@ -65,15 +77,54 @@ isProject: false
 
 ---
 
+## Amendment 2026-12-14 (team-harness 1.18.1)
+
+**Execution gate (plan review):** **No** `canonical-patch-release-1.18.1` implementation, **no** `consumer-resync-1.18.1` PRs, and **no** team-harness **1.18.1** tag or npm publish may start until this amended plan is **reviewed and merged** on `main`. The slices below are authoritative for 1.18.1; they supersede remediation proposals in older investigation text where they conflict.
+
+**Architectural decision (Michael Truong, 14 Dec 2026):** the harness does **not** guarantee transparent PATH correction inside every platform-controlled agent shell. Cursor should provide that guarantee. This repo makes the expected environment **available, observable and recoverable** (detect + same-command `. scripts/cloud-agent-session-path.sh && <cmd>`).
+
+### Evidence and history (preserved; superseded items labelled)
+
+| Phase | Verdict / outcome | Status |
+| ----- | ----------------- | ------ |
+| **`hosted-verification-gate` round 1** | Recorded under operator notes / round-1 consolidated report (Dec 2026). | **Historical** — retained; not rewritten. |
+| **`hosted-verification-gate` round 2** | **NOT satisfied** — convergence cannot be claimed while D1–D4 (ordinary agent-shell Node on all four pinned repos; savepoints-lite stdout JSON failure; downstream not reached on portfolio/codenames/resumes; exec-daemon WARN never fires on start PATH) remain unresolved per round-2 consolidated report. | **Historical verdict** — informs 1.18.1 scope; round 3 re-runs after re-syncs. |
+| **Root-cause investigation** (operator artifact `root-cause-report.md`, Dec 2026) | Finding **B** stdout contamination **CONFIRMED**; Finding **C** verification method gaps; Finding **D** intentional wrapper diffs. Finding **A** attributed PATH override to `__CURSOR_SANDBOX_ENV_RESTORE`. | **Partially superseded** — see correction below. |
+| **PATH attribution correction** | Instrumented Resumes session **`bc-f42afc98`** (Build **`bld-20261214-ce164b12`**, env version **`4314737`**): BASH_ENV runs in the same bash pid; PATH after sourcing session-path is correct inside BASH_ENV; **`PATH_in_command`** matches uninstrumented baseline (`/exec-daemon` first). `__CURSOR_SANDBOX_ENV_RESTORE` contains **no PATH** (289 bytes). Wrapper runs `eval` of a saved sandbox snapshot from **fd 3** before user command — **inference:** fd-3 snapshot reapplies PATH. **Withdrawn:** every sentence blaming `__CURSOR_SANDBOX_ENV_RESTORE` for PATH (including root-cause A.4 reconciliation point 3). | **Correction note** on historical RCA; revised remediation is authoritative for 1.18.1. |
+| **Instrumented BASH_ENV experiment** | Confirms platform re-applies PATH **after** BASH_ENV and before command body. Legacy Codenames successes depended on older platform behaviour (PATH without cargo/nvm entries). | **Observed** platform limitation for ordinary commands. |
+| **`hosted-path-probe` prerequisites** | Resumes session **`bc-1e9e545a-47d7-53e9-81d2-3706b341134a`** (Build **`bld-20261214-c19844a8-f7c1-48b3-a7c5-9d0be768271a`**, env **`4314737`**, HEAD **`9e098c5`**). | See hosted matrix H-A0–H-S1 below; recorded in amendment, not gitignored-only. |
+
+**Hosted prerequisite results (observation vs inference):**
+
+| Check | Verdict | IDs | Notes / residual risk |
+| ----- | ------- | --- | --------------------- |
+| H-A0 | **Recorded** (mismatch expected) | `bc-1e9e545a` | Baseline ×2: `pin=24 have=22`, `/exec-daemon/node` v22.24.0, npm nvm 10.9.9. **Observation.** |
+| H-A1 | **PASS** | same | Same-command recovery: `/usr/local/bin/node` v24.24.0, npm 11.21.3, `npm_node_execpath` and NODE_OPTIONS probe all pinned; `typecheck` exit 0. **Observation** — demonstrates recovery missing from instrumented BASH_ENV-only proof. |
+| H-A2 | **Recorded** | same | Next command after recovery still showed v24 in-session; explicit baseline reset returns exec-daemon. Wording stays **“may not persist”**. **Observation** within session; **inference** for fresh-session baseline. |
+| H-A3 | **PASS** (clone, fence) | same | Run A recovered: hook chain verified, downstream passed, runtime **pinned**. Run B plain: **mixed/platform** (hooks pass on v22 because `engines` floor only). **Observation** for A; B informational. |
+| Clone fence | **PASS** | same | `husky-bridge`, agent-hooks, gitconfig, primary checkout unchanged. **Observation.** |
+| `npm rebuild` audit | **Recorded** | same | Root `prepare` not run by `npm rebuild`; deps: esbuild postinstall, puppeteer → `~/.cache/puppeteer`. Recommend `PUPPETEER_SKIP_DOWNLOAD=1` and cache tree hash in fence. Puppeteer on empty cache **not tested**. |
+| H-S1 | **REDUNDANT** | same | Snippet never changes `node` in realistic contexts; safe to **remove** `persist_session_path` in 1.18.1. Existing snippets on old Builds **inert**. **Observation** per context table in operator upload `hosted-prerequisites-1.18.1.md`. |
+
+**Superseded remediation (do not implement):** BASH_ENV configuration; persisted-snippet **rewrite** to source session-path (A-R1); Husky `~/.config/husky/init.sh` (P-A3) unless re-open trigger in revised doc; treating ordinary agent-shell Node mismatch as convergence **blocker** without detect/recover criteria; consumer re-sync **sequencing** (savepoints-lite first). **Superseded, not deleted** from investigation artifacts.
+
+**Original consumer `*-migration` slices:** round-2 evidence shows merges landed on pinned Builds; frontmatter for those todos remains until **`plan-closure`** reconciles PR links (per pre-amendment bookkeeping rule).
+
+---
+
 ## Convergence acceptance criteria (final)
 
 - Every applicable **vendored** infrastructure script is **byte-identical** to the selected merged canonical team-harness release (**`canonical-lifecycle-release`** merge commit documented in **`convergence-audit`**).
 - **No unexplained** lifecycle or Layer-1 implementation forks remain in consumer repos.
 - Every Cloud-enabled Husky consumer uses **`sh scripts/cloud-agent-start.sh`** as `environment.json` `start` (PATH enabled via **explicit** leading `. scripts/cloud-agent-session-path.sh &&` where required — not inline ensure-hooks-only).
 - Consumers vendor **only** lifecycle scripts they require (install + session-path + start, or start-only).
-- **Required PATH correction** is explicit in `environment.json` / applicable terminals and covered by consumer config tests.
-- **Node provisioning** and **PATH correction** decided separately from baseline evidence: matching installed Node major does **not** exempt a repo from explicit PATH correction when session resolution is wrong.
-- **Every migrated repository** has hosted **hook execution** recorded as **verified**, **failed**, or **unverified** — convergence claims and normal **plan-closure** are blocked while any applicable repo remains **unverified** (failed may ship only with documented exception in the evidence doc).
+- **Required PATH correction** is explicit in `environment.json` **`start`** and applicable terminals (lifecycle processes this harness controls) and covered by consumer config tests. **Ordinary agent commands are platform-controlled and are not guaranteed to resolve the pinned Node.**
+- **Node provisioning** and **PATH correction** decided separately from baseline evidence: matching installed Node major does **not** exempt a repo from explicit PATH correction for **`start`** / terminals when their resolution is wrong.
+- **Detection and recovery:** in every repo that pins Node, hosted evidence shows the ordinary-shell mismatch is **detected** (pin vs `node -v`) and **recoverable** by sourcing `scripts/cloud-agent-session-path.sh` in the **same command invocation** (resolved `/usr/local/bin/node` of the pinned major, including npm children, verified with `npm_node_execpath` and the NODE_OPTIONS execPath probe). Non-persistence between independent commands is **recorded**. No criterion requires automatic correction in every agent command.
+- **Canonical AGENTS block:** every Node-pinned consumer's `AGENTS.md` carries the byte-identical canonical block from team-harness (`cloud-agent-node-agents-section.md`).
+- **Diagnostics scope:** start-process diagnostics (log, compare line, exec-daemon WARN) describe the **start process only** and are never accepted as evidence of ordinary-shell resolution.
+- **Layer-1 stdout contract:** lifecycle/hook scripts write diagnostics to **stderr**; stdout is reserved for callers (machine-readable output).
+- **Every migrated repository** has hosted **hook execution** recorded as **verified**, **failed**, or **unverified** — **separately** from **downstream completion** and from **actual Node runtime** (pinned / platform / mixed) — convergence claims and normal **plan-closure** are blocked while any applicable repo remains **unverified** (failed may ship only with documented exception in the evidence doc).
 - **Diagnostic failures cannot prevent** mandatory hook readiness checks; hook readiness failures **propagate** start exit status.
 - Product-specific hooks (e.g. Savepoints capture), terminals, ports, and nested install commands **preserved**.
 - **No new** configuration variables beyond existing **`CLOUD_AGENT_INSTALL_CMD`** and **`CLOUD_AGENT_NODE_PREFIX`**.
@@ -86,7 +137,7 @@ isProject: false
 
 ### Node provisioning
 
-- Retain portable [`cloud-agent-install.sh`](../../plugins/team-harness/scripts/cloud-agent-install.sh) contract: **`CLOUD_AGENT_INSTALL_CMD`** or arguments; comment-aware **`.nvmrc` at `REPO_ROOT`** (not invocation cwd); dependency command with cwd **`REPO_ROOT`**; **`team-harness-cloud-node-path`** persist markers only.
+- Retain portable [`cloud-agent-install.sh`](../../plugins/team-harness/scripts/cloud-agent-install.sh) contract: **`CLOUD_AGENT_INSTALL_CMD`** or arguments; comment-aware **`.nvmrc` at `REPO_ROOT`** (not invocation cwd); dependency command with cwd **`REPO_ROOT`**. **1.18.1:** remove **`persist_session_path`** profile.d / rc writes (H-S1 **REDUNDANT**); existing markers on old Builds are inert.
 - **Incorporate** portfolio privileged install fallback (`sudo -n` / writable prefix) into canonical install.
 - **Preserve** **`CLOUD_AGENT_NODE_PREFIX`** (default `/usr/local`).
 - Dependency commands live in **thin wrappers** only (e.g. [`portfolio/scripts/cloud-agent-bootstrap-install.sh`](https://github.com/multipliers-dev/portfolio/blob/main/scripts/cloud-agent-bootstrap-install.sh) pattern).
@@ -103,6 +154,7 @@ isProject: false
   ```
 
 - **Do not** infer PATH from install-wrapper presence. **No** alternate PATH modes or new env vars.
+- **Scope:** correction applies to processes this harness launches (`start`, terminals) and to commands that source session-path **explicitly** in the same invocation. Cursor Cloud restores platform PATH entries (`/exec-daemon` first) after shell startup and `BASH_ENV` for ordinary agent commands (hosted evidence: Resumes `bc-f42afc98`, corrected attribution above). **Do not** add `BASH_ENV`, rc-file, profile.d, Husky `init.sh`, or wrapper mechanisms to compensate. Agents recover per command: `. scripts/cloud-agent-session-path.sh && <cmd>` (correction may **not** persist to the next independent command).
 - Consumer tests: repos that **require PATH correction** (documented in migration PR from baseline or static wiring rules) → `start` (and applicable terminals) **must** source session-path; provisioning need does **not** imply PATH need and vice versa.
 - Composed startup **must fail closed**: if PATH correction is required and the session-path script is **missing**, **not executable**, or **exits non-zero**, the composed command returns **non-zero** and **`cloud-agent-start.sh` must not run**.
 
@@ -110,7 +162,7 @@ isProject: false
 
 - **`cloud-agent-start.sh`** for every Cloud-enabled Husky consumer (final config — no inline-only ensure-hooks wait).
 - **Retain** 1.17.1 compare semantics (outcome table below); log **`${HOME}/.cursor/team-harness-cloud-node-path.log`** append-only (**no tee**).
-- **Exec-daemon WARN** (ported from Codenames fork; **not** in shipped team-harness 1.17.1) when `node` resolves under `exec-daemon` after start runs — introduced in **`canonical-lifecycle-release`**, covered by **D15**.
+- **Exec-daemon WARN** (introduced in 1.18.0, reworded in **1.18.1**) when `node` resolves under `exec-daemon` **in the `cloud-agent-start` process**; diagnostic only. It does not observe independently launched agent commands; on hosted Builds the start PATH normally has no `/exec-daemon`. Covered by **D15′**.
 - **Best-effort diagnostics** isolated from mandatory **`ENSURE_HOOKS_MODE=wait`** ensure-hooks tail; logging/`mkdir`/compare failures **must not** skip ensure-hooks.
 - Start **exit status** follows ensure-hooks failure when hooks fail.
 
@@ -131,9 +183,10 @@ isProject: false
 | Release | Contract |
 | ------- | -------- |
 | **1.17.1 (shipped)** | `cloud-agent-start.sh` sources session-path internally; compare line shipped. |
-| **1.18.0 (this plan)** | **Breaking consumer wiring:** start no longer sources session-path; PATH + strong reorder session-path; install sudo merge; diagnostic isolation. Consumers migrate **atomically** (scripts + `environment.json` + tests + docs) to **one** canonical release tag. |
+| **1.18.0 (shipped)** | **Breaking consumer wiring:** start no longer sources session-path; PATH + strong reorder session-path; install sudo merge; diagnostic isolation. Consumers migrate **atomically** (scripts + `environment.json` + tests + docs) to **one** canonical release tag. |
+| **1.18.1 (this amendment)** | **Patch:** Layer-1 stdout → stderr; remove redundant persist snippets; start WARN describes start process only; canonical AGENTS block template; detect/recover acceptance; isolated-clone hosted method for round 3. **No** `environment.json` wiring change. |
 
-Evaluate **1.18.0** (not patch) in **`canonical-lifecycle-release`** because start wiring contract changes.
+Evaluate **1.18.0** (not patch) in **`canonical-lifecycle-release`** because start wiring contract changes. **1.18.1** is a focused patch in **`canonical-patch-release-1.18.1`**.
 
 ---
 
@@ -172,7 +225,7 @@ Evaluate **1.18.0** (not patch) in **`canonical-lifecycle-release`** because sta
 - Log path: **`${HOME}/.cursor/team-harness-cloud-node-path.log`** append-only (**no tee**).
 - **`#!/usr/bin/env sh`**, `set -eu` — POSIX `sh` only; no `BASH_ENV`.
 - **Hook readiness:** blocking `ensure-hooks` wait (default 120s) unchanged; tests stub `ensure-hooks.sh` and absent agent-hooks socket so CI does not block.
-- **1.18.x:** **introduce** exec-daemon WARN in canonical start (Codenames-origin behaviour; diagnostic only — **D15**).
+- **1.18.x:** exec-daemon WARN in canonical start (diagnostic only — **D15′** in 1.18.1).
 
 Log line shape:
 
@@ -209,7 +262,7 @@ Gitignored operator notes (e.g. under `.agent-runs/`) are **supplementary** only
 | Gate | Operator produces | Migration / audit agents consume |
 | ---- | ------------------- | -------------------------------- |
 | **`hosted-baseline-gate`** | Verdict blocks for **Renovate** and **Resumes** only: observed `node -v`, `command -v node`, PATH order, **provisioning verdict** (custom install required: yes/no), **PATH correction verdict** (explicit session-path required: yes/no) with rationale. Paste into operator chat when invoking **`renovate-migration`** / **`resumes-migration`**. | Migration agent **must** receive the pasted baseline block in the **user prompt**; migration PR body **must** preserve the same block under `## Hosted baseline evidence`. **Do not** require the tracked evidence doc (created later in **`convergence-audit`**) as a migration prerequisite. |
-| **`hosted-verification-gate`** | Per **migrated repository** table: promoted Build id/date, compare log excerpt, PATH in agent shell + applicable terminals, **hook execution** outcome (`verified` / `failed` / `unverified`) with reproduction notes. | Operator paste when invoking **`convergence-audit`**; audit author copies into tracked doc. |
+| **`hosted-verification-gate`** (round 3 after **1.18.1** re-syncs) | Per **migrated repository** table: promoted Build id/date, start log (start process only), H-A0/A1/A2 detection/recovery, isolated-clone H-C1 (three verdicts + fence), applicable terminals, **hook execution** / **downstream** / **runtime** columns. | Operator paste when invoking **`convergence-audit`**; audit author copies into tracked doc. **Durable doc must not link to this plan file** — cite Builds, sessions and merge SHAs only. |
 | **Durable record** | — | **`convergence-audit`** PR adds/updates [`docs/cloud-agent-lifecycle-hosted-evidence.md`](../../docs/cloud-agent-lifecycle-hosted-evidence.md) on `main` with baseline subsections + per-repo verification rows (hook status required). **`plan-closure`** reads this file on `main`; no separate status-only PR. |
 
 **Provisioning vs PATH (baseline columns):** record **available** runtime (Build/session), **resolved** binary after optional PATH correction, pin/engines expectation, then **separate** yes/no for custom **install** and for explicit **session-path** — e.g. matching Node 26 on disk with wrong precedence still requires PATH correction only.
@@ -226,6 +279,10 @@ Each consumer implementation PR must include in the description:
 4. **sessionStart:** `.cursor/hooks/ensure-git-hooks.sh` is **exec-only** wrapper to `scripts/session-ensure-git-hooks.sh` (no duplicate full implementation under `.cursor/hooks/`).
 5. **Repository verification:** run the repo’s documented check recipe (minimum commands listed per slice).
 6. **`## Hosted baseline evidence`** (Renovate and Resumes only): full operator baseline paste block (same text as supplied in the migration agent prompt). The tracked evidence doc is a **later** durable copy in **`convergence-audit`**, not an input to opening the migration PR.
+7. **Node-pinned repos only:** canonical AGENTS block present and byte-identical to team-harness template (**C7**). Correct overclaims (e.g. Codenames AGENTS.md lines 33 and 66) in the same re-sync PR.
+8. Any test asserting Layer-1 diagnostics on **stdout** is retargeted to **stderr** (**X-1**).
+
+**`consumer-resync-1.18.1` contract:** same items with canonical merge SHA **1.18.1**; grep each repo for stdout assertion strings (`Restored core.hooksPath`, `Skipping husky install`, etc.).
 
 ---
 
@@ -252,7 +309,20 @@ Each consumer implementation PR must include in the description:
 
 ### Build vs session
 
-- **Do not assume** Build provisioning guarantees session `command -v node` — verify in **start log** and **hosted gates** (independent agent shell + applicable terminals).
+- **Do not assume** Build provisioning guarantees ordinary agent-command `command -v node` — verify with hosted ordinary-command probe (**detect**) and same-command recovery (**H-A1**).
+- Start-process exports, persisted profile/rc snippets (removed in 1.18.1 canonical patch), and **`BASH_ENV` do not determine** ordinary agent-command PATH.
+
+### Isolated-clone hook verification (Finding C — round 3 method)
+
+Hosted ordinary agent commands only. **Never** run `npm ci`, `npm pack`, or `npm run prepare` in the **primary** checkout (npm 10 may run `prepare` despite `--ignore-scripts` and rewrite shared hook bridge state).
+
+1. **Fence** before/after: `sha256sum` `~/.cursor/husky-bridge/*`, agent-hooks `/.cursor-original-hooks-path` and all agent-hooks files, gitconfig hashes, primary `git config --local` + `git status --porcelain`. Include **`~/.cache/puppeteer` tree hash** when puppeteer is a dependency.
+2. Clone from primary with `git clone --no-local`, remove `origin`, local `user.name` / `user.email` only.
+3. `npm ci --ignore-scripts && npm rebuild` (resumes: also `--prefix site`; when puppeteer present: `PUPPETEER_SKIP_DOWNLOAD=1 npm rebuild`). **`npm rebuild` does not run root `prepare`** — document dependency install scripts observed (esbuild `postinstall`, puppeteer `install.mjs`, etc.).
+4. `npx husky` in clone; `git config core.hooksPath` copied from primary (must match `*/.cursor/agent-hooks/*`) — **do not** run `ensure-hooks` in clone.
+5. Two commits with disposable probes: **Run A** `. scripts/cloud-agent-session-path.sh && git commit …` (authoritative); **Run B** plain env (informational). **NODE_OPTIONS** `--require` probe logs hook child `execPath`.
+6. Record **three separate verdicts:** hook invocation; downstream completion; actual Node runtime (pinned / platform / mixed). Integrity: fence diff unchanged except documented new log files.
+7. Cleanup clone and re-fence.
 
 ---
 
@@ -261,6 +331,10 @@ Each consumer implementation PR must include in the description:
 | Slice | Recommended authority | Agent instruction |
 | ----- | --------------------- | ----------------- |
 | convergence-plan-expansion | Plan-only PR | Do not implement product code. Stop after opening the PR. |
+| amend-plan-1.18.1-remediation | Plan-only PR | Do not implement 1.18.1. Stop after opening the PR; mark todo completed in same PR. |
+| hosted-path-probe | Manual verification gate | No commit/PR/tracked edits. Session-local `/tmp` only; record H-A0–H-S1; stop. |
+| canonical-patch-release-1.18.1 | Open PR only | Implement 1.18.1 patch; open PR; **stop** — do not merge; mark todo completed in same PR. |
+| consumer-resync-1.18.1 | Open PR only | One PR per consumer repo; parallel; do not edit plan file; do not merge. |
 | hosted-baseline-gate | Manual verification gate | No commit/PR/tracked edits. Report verdict; stop. |
 | canonical-lifecycle-release | Open PR only | Implement, open PR, **stop** — do not merge; mark todo completed in same PR. |
 | editorial-migration | Open PR only | Implement in editorial-workflow; **stop** — do not edit plan file; do not merge. |
@@ -269,7 +343,7 @@ Each consumer implementation PR must include in the description:
 | savepoints-lite-migration | Open PR only | Implement in savepoints-lite; **stop** — do not edit plan file; do not merge. |
 | codenames-migration | Open PR only | Implement in codenames-ai-guesser; **stop** — do not edit plan file; do not merge. |
 | resumes-migration | Open PR only | Implement in resumes; **stop** — do not edit plan file; do not merge. |
-| hosted-verification-gate | Manual verification gate | No commit/PR/tracked edits. Report verdict; stop. |
+| hosted-verification-gate | Manual verification gate | Round 3 after all **1.18.1** re-syncs + new Builds. No commit/PR/tracked edits. Report verdict; stop. |
 | convergence-audit | Open PR only | Marketplace docs/checklist PR; stop. |
 | plan-closure | Open PR only | Docs-only archive PR; reconcile all todos + merged PR links; stop. |
 
@@ -281,9 +355,15 @@ Multi-slice plans stack **execution order**, not Git branches. Integration branc
 
 **Independence:** **`hosted-baseline-gate`** and **`canonical-lifecycle-release`** may proceed **in parallel** after **`convergence-plan-expansion`** (neither blocks the other).
 
-**Parallel consumer migrations** (after **`canonical-lifecycle-release`** merges): **`editorial-migration`**, **`portfolio-migration`**, **`savepoints-lite-migration`**, **`codenames-migration`**. **`savepoints-migration`** is **waived** (archived hub; **`savepoints-lite-migration`** is the Savepoints track).
+**Parallel consumer migrations (1.18.0 track)** (after **`canonical-lifecycle-release`** merges): **`editorial-migration`**, **`portfolio-migration`**, **`savepoints-lite-migration`**, **`codenames-migration`**. **`savepoints-migration`** is **waived** (archived hub; **`savepoints-lite-migration`** is the Savepoints track).
 
 **Gated consumers:** **`renovate-migration`** and **`resumes-migration`** require **(a)** merged **`canonical-lifecycle-release`** and **(b)** valid **operator-provided baseline paste** in the migration prompt (copied into the PR body). Baseline gate work may overlap canonical work. **`hosted-baseline-gate` frontmatter may remain `pending`** while those migrations proceed — see **Gate execution readiness vs frontmatter**.
+
+**Patch phase (1.18.1 — after amended plan merges):**
+
+- **`hosted-path-probe`** (Resumes manual gate) may run **before or alongside** **`canonical-patch-release-1.18.1`**; prerequisite evidence is recorded in **Amendment 2026-12-14** (H-A1, H-S1 complete).
+- **`consumer-resync-1.18.1`** (six repos) runs **in parallel** after **`canonical-patch-release-1.18.1`** merges and validates; **no ordering** between consumers (one cloud agent per repo).
+- **`hosted-verification-gate`** **round 3** starts only after **every** re-sync merges and **each** repo has a **new** environment Build.
 
 ```mermaid
 flowchart TD
@@ -291,9 +371,14 @@ flowchart TD
   plan[convergence-plan-expansion]
   base[hosted-baseline-gate]
   canon[canonical-lifecycle-release 1.18.0]
-  par[Parallel migrations editorial portfolio savepoints-lite codenames]
+  par[Parallel 1.18.0 migrations]
   gated[renovate resumes migrations]
-  host[hosted-verification-gate]
+  r2[hosted-verification-gate round 2 NOT satisfied]
+  amend[amend-plan-1.18.1-remediation]
+  probe[hosted-path-probe]
+  patch[canonical-patch-release-1.18.1]
+  par6[consumer-resync-1.18.1 parallel x6]
+  host3[hosted-verification-gate round 3]
   audit[convergence-audit evidence doc]
   close[plan-closure archive]
   shipped --> plan
@@ -302,9 +387,15 @@ flowchart TD
   canon --> par
   canon --> gated
   base --> gated
-  par --> host
-  gated --> host
-  host --> audit --> close
+  par --> r2
+  gated --> r2
+  r2 --> amend
+  amend --> probe
+  amend --> patch
+  probe --> patch
+  patch --> par6
+  par6 --> host3
+  host3 --> audit --> close
 ```
 
 ---
@@ -323,7 +414,7 @@ flowchart TD
 | I6 | Prefix not writable, no sudo | Clear failure; non-zero exit |
 | I7 | Missing `CLOUD_AGENT_INSTALL_CMD` | Clear failure |
 | I8 | Wrapper `npm ci` / resumes nested cmd | Declared command executes |
-| I9 | Persisted PATH snippets | `team-harness-cloud-node-path` markers written idempotently |
+| I9 | Persisted PATH snippets | **1.18.1:** no `persist_session_path` / profile.d / rc writes; install exits 0. **Supersedes** pre-1.18.1 idempotent marker expectation (H-S1 **REDUNDANT**). Existing snippets on old Builds inert. |
 | I10 | Legacy `codenames-*` block coexistence | Documented migration behaviour (test or runbook note) |
 | I11 | Install outside repo root | Pinned tree; invoke install with `cwd` outside `REPO_ROOT` | Reads pin from `REPO_ROOT/.nvmrc` (not cwd); `CLOUD_AGENT_INSTALL_CMD` runs with working directory **`REPO_ROOT`** |
 
@@ -369,8 +460,44 @@ All D1–D11 cases: **behavioural** (isolated temp repo, stub session-path + `en
 | D12 | `node -v` fails once | `[INDETERMINATE]`; ensure-hooks still runs; exit from hooks |
 | D13 | Unwritable log / `mkdir` failure | ensure-hooks still runs |
 | D14 | ensure-hooks failure | Start exits non-zero |
-| D15 | exec-daemon `node` when start runs | **New in 1.18.x** (Codenames-origin): WARN on stderr when resolved `node` path contains `exec-daemon`; log contains probe |
+| D15′ | exec-daemon `node` in **start process** | **1.18.1:** WARN on stderr contains `WARN: node still resolves via /exec-daemon` **and** `start process`; log still contains `exec-daemon/node`; D1–D14 unchanged |
 | D16 | Start without PATH source | No PATH reorder in start; compare still emitted per D1–D10 when node resolvable |
+
+### Layer-1 stdout (`canonical-patch-release-1.18.1`)
+
+| ID | Case | Pass condition |
+| -- | ------ | -------------- |
+| B1 | `ensure-hooks.sh` first configuration | stdout empty; stderr has Restored, Updated, Created; rc 0 |
+| B2 | `ensure-hooks.sh` steady state | stdout empty; stderr has Restored; rc 0 |
+| B3 | `prepare-git-hooks.sh` husky absent | stdout empty; stderr `Skipping husky install`; exit codes unchanged |
+| B4 | husky stub stdout | stdout empty; stub on stderr; exit precedence unchanged |
+| B5 | `npm pack --dry-run --json --ignore-scripts` npm 10.9.x and 11.x | strict `JSON.parse(stdout)` succeeds |
+| B6 | `ENSURE_HOOKS_MODE=require`, no dispatcher | rc 1; message stderr; stdout 0 bytes |
+| B7 | `git commit` through dispatcher chain | hook marker; commit rc follows hook |
+| B8 | `session-ensure-git-hooks.sh` | exit 0; banners stderr only |
+| B9 | Static guard unredirected echo/printf | supplementary; B1–B5 are proof |
+
+### Detection / AGENTS block (`canonical-patch-release-1.18.1` + consumer **C7**)
+
+| ID | Case | Pass condition |
+| -- | ------ | -------------- |
+| A-D1 | Detection one-liner | platform PATH → mismatch; same-command source → match; comment/`v` pin parsing |
+| A-D2 | Non-persistence | second independent `bash -c` → mismatch again |
+| A-D3 | Canonical block integrity | template exists; marker extract hash matches canonical file |
+
+### Hosted checks (manual — round 3 and prerequisite probe)
+
+| ID | Check | Pass condition |
+| -- | ------ | -------------- |
+| H-P | Build provenance | Newest SUCCEEDED includes re-sync merge |
+| H-A0 | Ordinary-shell baseline ×2 | record flags, PATH, detection line; mismatch **not** a failure |
+| H-A1 | Same-command recovery + execPath probe | `/usr/local/bin/node` pinned major; typecheck exit 0 |
+| H-A2 | Non-persistence | record next-command behaviour |
+| H-A3 | Hooks inherit recovery (clone Run A) | runtime **pinned** |
+| H-S1 | Snippet necessity | **Prerequisite completed REDUNDANT** — removal ships in 1.18.1 |
+| H-C1 | Isolated-clone per repo | three verdicts + fence unchanged |
+| H-D | Start log / WARN wording | describes start process only |
+| H-N | AGENTS block | byte-identical in pinned repos |
 
 ### Consumer configuration
 
@@ -382,6 +509,10 @@ All D1–D11 cases: **behavioural** (isolated temp repo, stub session-path + `en
 | C4 | sessionStart hook | Exec wrapper only |
 | C5 | Renovate | No test forbidding `cloud-agent` in `start` |
 | C6 | Product hooks | Savepoints capture hooks unchanged |
+| C7 | Canonical AGENTS block | Byte-equal to `cloud-agent-node-agents-section.md`; no ordinary-shell overclaim |
+| X-1 | Stdout assertions retargeted | e.g. portfolio `cloud-agent-hooks.test.ts` uses `stderr`; grep-clean in other repos |
+
+**Deferred (out of 1.18.1):** savepoints-lite parser hardening (`indexOf("[")` → first line `[`); optional `HUSKY=0` verify tweak.
 
 ---
 
@@ -407,6 +538,72 @@ Manual gates serve two distinct purposes:
 **Goal:** Rename plan to this file; expand scope per convergence investigations; cancel superseded downstream-byte-copy-only instructions.
 
 **Acceptance:** `npm run validate:plans` pass; mark `convergence-plan-expansion` `completed` in this PR.
+
+---
+
+## Slice — amend-plan-1.18.1-remediation
+
+**Recommended authority:** Plan-only PR
+
+**Rationale:** Record Michael-accepted revised remediation, hosted prerequisite evidence, and 1.18.1 slice graph before any implementation; preserve round-1/round-2 history and corrected PATH attribution.
+
+**Agent instruction:** Do not implement 1.18.1 or consumer re-syncs. Stop after opening the plan-only PR. Mark `amend-plan-1.18.1-remediation` `completed` in frontmatter in this PR. Mark `hosted-path-probe` `completed` when prerequisite evidence is incorporated (H-A0–H-S1).
+
+**Goal:** Amend this plan per **Amendment 2026-12-14**; add todos `hosted-path-probe`, `canonical-patch-release-1.18.1`, `consumer-resync-1.18.1`; re-scope **`hosted-verification-gate`** as round 3.
+
+**Acceptance:** `npm run validate:plans` pass; execution gate paragraph present; no instruction for durable docs to link to this plan file.
+
+---
+
+## Slice — hosted-path-probe
+
+**Recommended authority:** Manual verification gate
+
+**Rationale:** Same-command recovery and snippet necessity (H-S1) must be demonstrated before AGENTS block ships and before snippet removal is bundled in 1.18.1.
+
+**Agent instruction:** Do not commit or open a PR. Session-local disposable files only (`/tmp`). Stop after recording H-A0, H-A1, H-A2, H-S1.
+
+**Repositories:** `mastermichaelt/resumes` (read-only Cloud observation)
+
+**Goal:** Run hosted checks per matrices H-A0–H-S1; isolated-clone fence for H-A3; `npm rebuild` audit.
+
+**Acceptance:** Evidence summarized in plan amendment or operator paste; H-A1 **PASS**; H-S1 **REDUNDANT** (snippet removal authorized in **`canonical-patch-release-1.18.1`**). Mark `hosted-path-probe` `completed` in **`amend-plan-1.18.1-remediation`** PR or **`plan-closure`** if recorded only in chat.
+
+**Status:** Prerequisite evidence incorporated in **Amendment 2026-12-14** (session `bc-1e9e545a`, Build `bld-20261214-c19844a8`).
+
+---
+
+## Slice — canonical-patch-release-1.18.1
+
+**Recommended authority:** Open PR only
+
+**Rationale:** Focused patch: Finding B stdout fix; Finding A detect/recover docs + start WARN scope; remove redundant persist snippets (H-S1); no wiring contract change.
+
+**Agent instruction:** Do not merge. Stop after opening the PR. Mark `canonical-patch-release-1.18.1` completed in plan frontmatter in this PR. **Do not start** until amended plan merged.
+
+**Prerequisite:** **`amend-plan-1.18.1-remediation`** merged; **`hosted-path-probe`** evidence satisfies H-A1 and H-S1.
+
+**Goal:** team-harness **1.18.1** per revision proposal: stderr on six Layer-1 sites; delete `persist_session_path`; `cloud-agent-node-agents-section.md` template; docs/skills; tests B1–B9, D15′, A-D1–A-D3; `plugin.json` 1.18.1.
+
+**Acceptance:** Matrices B*, D15′, A-D*, I9 (no snippet writes); `npm test`; `sh scripts/check.sh`; savepoints-lite parser hardening **not** included.
+
+---
+
+## Slice — consumer-resync-1.18.1
+
+**Recommended authority:** Open PR only (one PR per repo; parallel)
+
+**Rationale:** Byte-copy canonical 1.18.1; AGENTS block for pinned repos; stdout test retarget; C3/C7 hashes.
+
+**Agent instruction:** Do not merge. Do not edit the plan file. One cloud agent per repo.
+
+**Prerequisite:** **`canonical-patch-release-1.18.1`** merged and validated (document 1.18.1 merge SHA).
+
+**Required repositories (each slice invocation):** one of `multipliers-dev/renovate-workflow`, `mastermichaelt/portfolio`, `multipliers-dev/codenames-ai-guesser`, `mastermichaelt/resumes`, `multipliers-dev/editorial-workflow`, `multipliers-dev/savepoints-lite` (write); marketplace read-only at 1.18.1 SHA.
+
+**Goal:** Re-vendor changed Layer-1 + `cloud-agent-start.sh` + install if snippet removal; AGENTS block + corrections (codenames :33,:66); portfolio stderr assertions; grep stdout strings in all repos; savepoints-lite `npm run verify` on npm 10.9.9 Build.
+
+**Acceptance:** Consumer contract items 1–8 at **1.18.1** SHA; H-A0/H-A1/H-A3 per repo demonstrated on new Build before round 3.
 
 ---
 
@@ -577,16 +774,18 @@ Manual gates serve two distinct purposes:
 
 **Agent instruction:** Do not commit or open a PR. Write gitignored operator report; stop after verdict.
 
-**Prerequisite:** All applicable `*-migration` slices **merged** (or explicitly cancelled with documented exception in audit).
+**Prerequisite:** All applicable **1.18.0 `*-migration`** slices **merged**; **`consumer-resync-1.18.1`** complete for all six consumers; **new** environment Build per repo includes re-sync merge.
 
-**Acceptance:** Per **migrated repository** row (editorial, portfolio, savepoints-lite, codenames, renovate, resumes — each applicable; **savepoints hub waived**): hook execution **verified** / **failed** / **unverified**; no convergence claim while any applicable repo is **unverified**. Operator paste per **Manual gate evidence handoff**.
+**Acceptance:** Per **migrated repository** row (editorial, portfolio, savepoints-lite, codenames, renovate, resumes — each applicable; **savepoints hub waived**): hook execution, downstream completion, and Node runtime recorded **separately**; no convergence claim while any applicable repo is **unverified**. Operator paste per **Manual gate evidence handoff**. Round 2 **NOT satisfied** verdict is historical only — round 3 must pass amended criteria.
 
-**Operator responsibilities:**
+**Operator responsibilities (round 3):**
 
-- Promote environment **Build** per migrated repo.
-- Fresh Cloud session: resolved `node`, compare line, PATH, exec-daemon WARN.
-- Exercise **independent** agent command and applicable **terminals** (e.g. Codenames dev terminal).
-- Confirm **actual hook execution** per repo (not only readiness logs / fast commits).
+- Promote environment **Build** per migrated repo; verify provenance (newest SUCCEEDED includes **1.18.1** re-sync merge).
+- Fresh Cloud session: **start log** (start process only), start Node resolution.
+- **Ordinary-shell detection and same-command recovery** (H-A0, H-A1, H-A2) in each **pinned** repo.
+- Applicable **terminals** (e.g. Codenames dev terminal).
+- **Isolated-clone verification** (H-C1) per repo with state fence — three **separate** verdicts: hook invocation, downstream completion, actual Node runtime (Run A recovered authoritative; Run B plain informational).
+- **Never** run `npm ci` / `npm pack` / `npm run prepare` in the **primary** checkout; no manual PATH correction before baseline probe.
 - Produce per-repo table for **`convergence-audit`** author (paste); optional gitignored detail.
 
 ---
@@ -634,6 +833,74 @@ Manual gates serve two distinct purposes:
 ## Agent prompts (copy/paste for Cursor)
 
 *(Slice **`convergence-plan-expansion`** is **completed** on PR #83 — no executor prompt.)*
+
+### amend-plan-1.18.1-remediation
+
+```text
+@.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
+
+Execute amend-plan-1.18.1-remediation only. Incorporate Michael-accepted revised remediation and hosted prerequisite evidence. Do not implement 1.18.1.
+
+Authority: Plan-only PR — stop after opening the PR; mark amend-plan-1.18.1-remediation and hosted-path-probe completed in plan frontmatter when evidence is incorporated.
+
+Topology: start from latest origin/main; branch represents only this slice; PR base must be main.
+
+Deliverables: plan amendments only (Amendment 2026-12-14 section, acceptance criteria, matrices, 1.18.1 slices, round-3 gate, execution gate paragraph).
+
+Verification: npm run validate:plans; validate:plans:template if template referenced.
+```
+
+### hosted-path-probe
+
+```text
+@.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
+
+Execute hosted-path-probe only on mastermichaelt/resumes (if not already recorded in plan amendment). Do not open PRs.
+
+Authority: Manual verification gate — session-local /tmp only; no tracked edits; stop after H-A0–H-S1 recorded.
+
+Topology: n/a (no PR).
+
+Repositories: mastermichaelt/resumes — read-only Cloud observation.
+
+Deliverables: H-A0, H-A1, H-A2, H-A3 clone fence, H-S1, npm rebuild audit per plan matrices.
+
+Verification: pass conditions in hosted checks table; cite session and Build IDs.
+```
+
+### canonical-patch-release-1.18.1
+
+```text
+@.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
+
+Implement canonical-patch-release-1.18.1 only after amend-plan-1.18.1-remediation is merged. Do not start consumer-resync-1.18.1 in the same PR.
+
+Authority: Open PR only — open PR; do not merge; mark canonical-patch-release-1.18.1 completed in plan frontmatter in this PR.
+
+Topology: start from latest origin/main; branch represents only this slice; PR base must be main.
+
+Deliverables: team-harness 1.18.1 per Slice — canonical-patch-release-1.18.1; remove persist_session_path; stderr Layer-1; AGENTS template; tests B1–B9, D15′, A-D1–A-D3.
+
+Verification: npm test; sh scripts/check.sh.
+```
+
+### consumer-resync-1.18.1
+
+```text
+@multipliers-dev/cursor-team-marketplace/.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
+
+Implement consumer-resync-1.18.1 for ONE consumer repo only. Prerequisite: canonical-patch-release-1.18.1 merged (document 1.18.1 SHA). Do not edit the plan file.
+
+Authority: Open PR only — open PR; do not merge; stop after PR is open.
+
+Topology: start from latest origin/main in target repo; branch represents only this slice; PR base must be main.
+
+Repositories: <one of renovate-workflow | portfolio | codenames-ai-guesser | resumes | editorial-workflow | savepoints-lite> — write; marketplace read-only at 1.18.1 SHA.
+
+Deliverables: Consumer contract items 1–8 at 1.18.1 SHA; C7 AGENTS block when pinned; X-1 stdout→stderr; codenames AGENTS :33/:66 fixes when applicable.
+
+Verification: repo documented test recipe; savepoints-lite npm run verify on valid Build.
+```
 
 ### hosted-baseline-gate
 
@@ -772,15 +1039,15 @@ Verification: npm run verify:git-hooks; cloud-agent tests per AGENTS.md; npm run
 ```text
 @.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
 
-Execute hosted-verification-gate only after applicable consumer migrations merged.
+Execute hosted-verification-gate round 3 only after all consumer-resync-1.18.1 PRs merged and each repo has a new Build.
 
 Authority: Manual verification gate — do not commit or open a PR; stop after per-repo operator paste table.
 
 Topology: n/a (no PR).
 
-Deliverables: per migrated repository row with hook execution verified/failed/unverified; paste for convergence-audit per Manual gate evidence handoff.
+Deliverables: per migrated repository row with hook execution, downstream completion, and Node runtime (pinned/platform/mixed) recorded separately; isolated-clone H-C1; H-A0–H-A2 per pinned repo; paste for convergence-audit per Manual gate evidence handoff.
 
-Verification: operator Cloud sessions; actual hook execution per repo required.
+Verification: operator Cloud sessions; never npm ci/pack/prepare in primary checkout.
 ```
 
 ### convergence-audit
