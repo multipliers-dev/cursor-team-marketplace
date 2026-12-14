@@ -836,6 +836,102 @@ Manual gates serve two distinct purposes:
 
 ## Agent prompts (copy/paste for Cursor)
 
+**Remaining execution order (use these next).** Run slices in this order. Each prompt is self-contained; do not batch unrelated slices in one PR unless the plan explicitly allows it.
+
+1. **`canonical-patch-release-1.18.1`** (marketplace — may be in flight or merged; see frontmatter)
+2. **`consumer-resync-1.18.1`** (one consumer repo per agent invocation; parallel across repos after 1.18.1 merges)
+3. **`hosted-verification-gate`** (round 3 — manual gate after re-syncs + new Builds)
+4. **`convergence-audit`** (marketplace evidence doc)
+5. **`plan-closure`** (docs-only archive)
+
+### canonical-patch-release-1.18.1
+
+```text
+@.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
+
+Implement canonical-patch-release-1.18.1 only after amend-plan-1.18.1-remediation is merged. Do not start consumer-resync-1.18.1 in the same PR.
+
+Authority: Open PR only — open PR; do not merge; mark canonical-patch-release-1.18.1 completed in plan frontmatter in this PR.
+
+Topology: start from latest origin/main; branch represents only this slice; PR base must be main.
+
+Deliverables: team-harness 1.18.1 per Slice — canonical-patch-release-1.18.1; remove persist_session_path; stderr Layer-1; AGENTS template; tests B1–B9, D15′, A-D1–A-D3.
+
+Verification: npm test; sh scripts/check.sh.
+```
+
+### consumer-resync-1.18.1
+
+```text
+@multipliers-dev/cursor-team-marketplace/.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
+
+Implement consumer-resync-1.18.1 for ONE consumer repo only. Prerequisite: canonical-patch-release-1.18.1 merged (document 1.18.1 SHA). Do not edit the plan file.
+
+Authority: Open PR only — open PR; do not merge; stop after PR is open.
+
+Topology: start from latest origin/main in target repo; branch represents only this slice; PR base must be main.
+
+Repositories: <one of renovate-workflow | portfolio | codenames-ai-guesser | resumes | editorial-workflow | savepoints-lite> — write; marketplace read-only at 1.18.1 SHA.
+
+Deliverables: Consumer contract items 1–8 at 1.18.1 SHA; C7 AGENTS block when pinned; X-1 stdout→stderr; codenames AGENTS :33/:66 fixes when applicable.
+
+Verification: repo documented local/CI test recipe (C3/C7/X-1); savepoints-lite npm run verify on valid Build. Hosted H-A0/H-A1/H-A3 per repo is round 3 only — not a prerequisite to open or merge this PR.
+```
+
+### hosted-verification-gate
+
+*(Round 3 — manual gate after re-syncs + new Builds.)*
+
+```text
+@.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
+
+Execute hosted-verification-gate round 3 only after all consumer-resync-1.18.1 PRs merged and each repo has a new Build.
+
+Authority: Manual verification gate — do not commit or open a PR; stop after per-repo operator paste table.
+
+Topology: n/a (no PR).
+
+Deliverables: per migrated repository row with hook execution, downstream completion, and Node runtime (pinned/platform/mixed) recorded separately; isolated-clone H-C1; H-A0–H-A2 per pinned repo; paste for convergence-audit per Manual gate evidence handoff.
+
+Verification: operator Cloud sessions; never npm ci/pack/prepare in primary checkout.
+```
+
+### convergence-audit
+
+```text
+@.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
+
+Implement convergence-audit only in cursor-team-marketplace. Prerequisite: consumer migrations merged; hosted-verification operator paste available.
+
+Authority: Open PR only — open PR; do not merge; stop after PR is open.
+
+Topology: start from latest origin/main; branch represents only this slice; PR base must be main.
+
+Deliverables: docs/cloud-agent-lifecycle-hosted-evidence.md (baseline + per-repo hook outcomes); hash inventory vs canonical SHA; merged PR links; mark convergence-audit completed in plan frontmatter in this PR.
+
+Verification: npm run validate:plans if plan touched.
+```
+
+### plan-closure
+
+```text
+@.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
+
+Execute plan-closure only. Do not implement new slices.
+
+Authority: Open PR only — docs-only archive PR; do not merge; stop after PR is open.
+
+Topology: start from latest origin/main; branch represents only this slice; PR base must be main.
+
+Deliverables: verify merged implementation PRs via gh; confirm docs/cloud-agent-lifecycle-hosted-evidence.md has no applicable unverified hook rows; reconcile ALL frontmatter todos with PR links; # Shipped; archive plan; mark plan-closure completed in this PR.
+
+Verification: npm run validate:plans; gh pr view for cited merges.
+```
+
+---
+
+**Completed / historical prompts (do not execute again).** **Archive reference only.** These slices are finished, waived, superseded by **`consumer-resync-1.18.1`**, or recorded as manual gates whose evidence already lives in this plan. **Do not re-run** these agent prompts unless you are deliberately replaying history — use **Remaining execution order** above for active work. Frontmatter `status` remains the bookkeeping source of truth.
+
 *(Slice **`convergence-plan-expansion`** is **completed** on PR #83 — no executor prompt.)*
 
 ### amend-plan-1.18.1-remediation
@@ -870,40 +966,6 @@ Repositories: mastermichaelt/resumes — read-only Cloud observation.
 Deliverables: H-A0, H-A1, H-A2, H-A3 clone fence, H-S1, npm rebuild audit per plan matrices.
 
 Verification: pass conditions in hosted checks table; cite session and Build IDs.
-```
-
-### canonical-patch-release-1.18.1
-
-```text
-@.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
-
-Implement canonical-patch-release-1.18.1 only after amend-plan-1.18.1-remediation is merged. Do not start consumer-resync-1.18.1 in the same PR.
-
-Authority: Open PR only — open PR; do not merge; mark canonical-patch-release-1.18.1 completed in plan frontmatter in this PR.
-
-Topology: start from latest origin/main; branch represents only this slice; PR base must be main.
-
-Deliverables: team-harness 1.18.1 per Slice — canonical-patch-release-1.18.1; remove persist_session_path; stderr Layer-1; AGENTS template; tests B1–B9, D15′, A-D1–A-D3.
-
-Verification: npm test; sh scripts/check.sh.
-```
-
-### consumer-resync-1.18.1
-
-```text
-@multipliers-dev/cursor-team-marketplace/.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
-
-Implement consumer-resync-1.18.1 for ONE consumer repo only. Prerequisite: canonical-patch-release-1.18.1 merged (document 1.18.1 SHA). Do not edit the plan file.
-
-Authority: Open PR only — open PR; do not merge; stop after PR is open.
-
-Topology: start from latest origin/main in target repo; branch represents only this slice; PR base must be main.
-
-Repositories: <one of renovate-workflow | portfolio | codenames-ai-guesser | resumes | editorial-workflow | savepoints-lite> — write; marketplace read-only at 1.18.1 SHA.
-
-Deliverables: Consumer contract items 1–8 at 1.18.1 SHA; C7 AGENTS block when pinned; X-1 stdout→stderr; codenames AGENTS :33/:66 fixes when applicable.
-
-Verification: repo documented local/CI test recipe (C3/C7/X-1); savepoints-lite npm run verify on valid Build. Hosted H-A0/H-A1/H-A3 per repo is round 3 only — not a prerequisite to open or merge this PR.
 ```
 
 ### hosted-baseline-gate
@@ -1036,52 +1098,4 @@ Topology: start from latest origin/main in resumes; branch represents only this 
 Deliverables: Consumer migration contract; nested install wrapper; install/PATH vendoring per baseline columns; preserve site install; P6–P8 when PATH required.
 
 Verification: npm run verify:git-hooks; cloud-agent tests per AGENTS.md; npm run typecheck.
-```
-
-### hosted-verification-gate
-
-```text
-@.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
-
-Execute hosted-verification-gate round 3 only after all consumer-resync-1.18.1 PRs merged and each repo has a new Build.
-
-Authority: Manual verification gate — do not commit or open a PR; stop after per-repo operator paste table.
-
-Topology: n/a (no PR).
-
-Deliverables: per migrated repository row with hook execution, downstream completion, and Node runtime (pinned/platform/mixed) recorded separately; isolated-clone H-C1; H-A0–H-A2 per pinned repo; paste for convergence-audit per Manual gate evidence handoff.
-
-Verification: operator Cloud sessions; never npm ci/pack/prepare in primary checkout.
-```
-
-### convergence-audit
-
-```text
-@.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
-
-Implement convergence-audit only in cursor-team-marketplace. Prerequisite: consumer migrations merged; hosted-verification operator paste available.
-
-Authority: Open PR only — open PR; do not merge; stop after PR is open.
-
-Topology: start from latest origin/main; branch represents only this slice; PR base must be main.
-
-Deliverables: docs/cloud-agent-lifecycle-hosted-evidence.md (baseline + per-repo hook outcomes); hash inventory vs canonical SHA; merged PR links; mark convergence-audit completed in plan frontmatter in this PR.
-
-Verification: npm run validate:plans if plan touched.
-```
-
-### plan-closure
-
-```text
-@.cursor/plans/2026-12-14-cloud-agent-lifecycle-convergence.plan.md
-
-Execute plan-closure only. Do not implement new slices.
-
-Authority: Open PR only — docs-only archive PR; do not merge; stop after PR is open.
-
-Topology: start from latest origin/main; branch represents only this slice; PR base must be main.
-
-Deliverables: verify merged implementation PRs via gh; confirm docs/cloud-agent-lifecycle-hosted-evidence.md has no applicable unverified hook rows; reconcile ALL frontmatter todos with PR links; # Shipped; archive plan; mark plan-closure completed in this PR.
-
-Verification: npm run validate:plans; gh pr view for cited merges.
 ```
