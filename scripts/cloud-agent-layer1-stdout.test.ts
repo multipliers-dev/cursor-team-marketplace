@@ -178,9 +178,10 @@ function runNpmPackDryRunJson(
   );
 }
 
-function strictJsonParseOk(stdout: string): boolean {
+function strictJsonParseOk(stdout: string | Buffer): boolean {
+  const text = typeof stdout === "string" ? stdout : stdout.toString("utf8");
   try {
-    JSON.parse(stdout);
+    JSON.parse(text);
     return true;
   } catch {
     return false;
