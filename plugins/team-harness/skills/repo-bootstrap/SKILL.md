@@ -61,9 +61,10 @@ Git + GitHub           persist/share
 | `scripts/verify-git-hooks.sh` | `scripts/verify-git-hooks.sh` |
 | `scripts/husky-shim-repair.sh` | `scripts/husky-shim-repair.sh` |
 | `scripts/ensure-hooks.sh` | `scripts/ensure-hooks.sh` |
+| `scripts/cloud-agent-start.sh` | `scripts/cloud-agent-start.sh` (minimal start-only lifecycle; template `environment.json` invokes this) |
 | `scripts/session-ensure-git-hooks.sh` | `.cursor/hooks/ensure-git-hooks.sh` |
 
-Do **not** copy `repo-bootstrap.sh`, `cloud-agent-install.sh`, `cloud-agent-start.sh`, or `cloud-agent-session-path.sh`.
+Do **not** copy `repo-bootstrap.sh`, `cloud-agent-install.sh`, or `cloud-agent-session-path.sh` unless you are wiring full Node provisioning (see `/cloud-hooks-bootstrap`).
 
 ## Operational sequence
 

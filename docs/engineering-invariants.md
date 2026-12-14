@@ -62,6 +62,26 @@
 
 - **Layer 2a (`afterFileEdit` / format hook) is agent ergonomics only** — not a substitute for Husky, pre-commit checks, or CI.
 
+### Cursor Cloud Node (repos with `.nvmrc`)
+
+Ordinary agent command shells are platform-controlled; they may resolve `/exec-daemon/node` even when the Build installed the pinned major under `/usr/local/bin`. Processes you wire in `environment.json` (`start`, applicable terminals with `cloud-agent-session-path.sh`) are not ordinary agent shells. The append log `~/.cursor/team-harness-cloud-node-path.log` describes the **start process only**, not your commands.
+
+Before Node-sensitive work (install, test, typecheck, lint, build, or a commit that runs hooks), from the **repository root**:
+
+```sh
+want=$(grep -v '^[[:space:]]*#' .nvmrc | grep -v '^[[:space:]]*$' | head -1 | tr -d '[:space:]' | sed 's/^v//' | cut -d. -f1)
+have=$(node -v | sed 's/^v//' | cut -d. -f1)
+echo "pin=$want node=$have path=$(command -v node)"
+```
+
+If `want` differs from `have` or `path` is `/exec-daemon/node`, you are on the platform Node. **Recover** in the **same command invocation** (applies only to that command, its npm scripts, and child processes such as hooks from a `git commit` in that command):
+
+```sh
+. scripts/cloud-agent-session-path.sh && npm run typecheck
+```
+
+Rerun detect in that same command. If the pinned major still does not match, report the mismatch — do not claim recovery succeeded. Sourcing does not persist to the next independent command — source again every time. Do not set `BASH_ENV`, edit shell rc files, wrap `node`/`npm`, or rewrite `/exec-daemon/node`. When you report verification, state which Node major ran; a pass on the platform Node does not prove a pass on the pinned major.
+
 ## Session log
 
 Maintain a continuous session log in Notion using the installed team-harness `/savepoints` skill.

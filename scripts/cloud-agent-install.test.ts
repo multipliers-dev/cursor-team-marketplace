@@ -359,9 +359,50 @@ exit 1
     ).toBe(true);
   });
 
-  it("I9 — persist_session_path writes team-harness markers to shell rc", () => {
+  it("I9 — install does not write persisted PATH snippets (H-S1 removal)", () => {
     const source = readFileSync(canonicalInstall, "utf8");
-    expect(source).toContain('MARKER="team-harness-cloud-node-path"');
-    expect(source).toContain("persist_session_path");
+    expect(source).not.toContain("persist_session_path");
+    expect(source).not.toContain("/etc/profile.d/");
+
+    const { repo, scripts } = seedRepo();
+    writeFileSync(join(repo, ".nvmrc"), "20\n");
+    const fakeBin = join(repo, "fake-bin");
+    mkdirSync(fakeBin, { recursive: true });
+    installFakeNode(fakeBin, "22");
+    const prefix = join(repo, "provisioned");
+    const tarball = buildStubTarball(repo, 20);
+    installFakeCurl(fakeBin, tarball, 20);
+
+    const bashrc = join(repo, ".bashrc");
+    const zshrc = join(repo, ".zshrc");
+    writeFileSync(bashrc, "# user shell\nexport FOO=1\n");
+    writeFileSync(zshrc, "# user zsh\n");
+    const beforeBash = readFileSync(bashrc);
+    const beforeZsh = readFileSync(zshrc);
+
+    const result = spawnSync(
+      "sh",
+      [join(scripts, "cloud-agent-install.sh"), "touch", join(repo, "i9.marker")],
+      {
+        cwd: repo,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          HOME: repo,
+          PATH: `${fakeBin}:/usr/bin:/bin`,
+          CLOUD_AGENT_NODE_PREFIX: prefix,
+        },
+      }
+    );
+    expect(result.status).toBe(0);
+    expect(existsSync(join(repo, "i9.marker"))).toBe(true);
+    expect(readFileSync(bashrc)).toEqual(beforeBash);
+    expect(readFileSync(zshrc)).toEqual(beforeZsh);
+    expect(readFileSync(bashrc, "utf8")).not.toContain(
+      "team-harness-cloud-node-path"
+    );
+    expect(readFileSync(zshrc, "utf8")).not.toContain(
+      "team-harness-cloud-node-path"
+    );
   });
 });

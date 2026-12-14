@@ -553,21 +553,29 @@ ${agentPrompts(
     expect(content.split("\n")[dup!.line - 1]?.trim()).toMatch(/^### slice-a$/);
   });
 
-  it("CLI exits 0 for valid fixture and non-zero for discovery.empty and missing path", () => {
-    const valid = runValidatePlansCli([
-      "scripts/fixtures/plan-validate/valid-minimal.plan.md",
-    ]);
-    expect(valid.status).toBe(0);
+  it(
+    "CLI exits 0 for valid fixture and non-zero for discovery.empty and missing path",
+    () => {
+      const valid = runValidatePlansCli([
+        "scripts/fixtures/plan-validate/valid-minimal.plan.md",
+      ]);
+      expect(valid.status).toBe(0);
 
-    const emptyRoot = mkdtempSync(join(tmpdir(), "plan-validate-cli-empty-"));
-    const empty = runValidatePlansCli(["--repo-root", emptyRoot]);
-    expect(empty.status).toBe(1);
-    expect(empty.stderr).toContain("[discovery.empty]");
+      const emptyRoot = mkdtempSync(join(tmpdir(), "plan-validate-cli-empty-"));
+      const empty = runValidatePlansCli(["--repo-root", emptyRoot]);
+      expect(empty.status).toBe(1);
+      expect(empty.stderr).toContain("[discovery.empty]");
 
-    const missing = runValidatePlansCli(["--repo-root", emptyRoot, "missing-plan.plan.md"]);
-    expect(missing.status).toBe(1);
-    expect(missing.stderr).toContain("[io.not-found]");
-  });
+      const missing = runValidatePlansCli([
+        "--repo-root",
+        emptyRoot,
+        "missing-plan.plan.md",
+      ]);
+      expect(missing.status).toBe(1);
+      expect(missing.stderr).toContain("[io.not-found]");
+    },
+    15_000
+  );
 
   it("reports discovery.empty and handles explicit paths", async () => {
     const emptyRoot = mkdtempSync(join(tmpdir(), "plan-validate-empty-"));

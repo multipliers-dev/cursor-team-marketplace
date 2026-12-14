@@ -37,7 +37,7 @@ Customize (sidebar) → **Plugins** → **+ Add** → **From GitHub Repository**
 
 Installing `team-harness` does **not** install Cursor User Rules. Rules are a separate configuration surface.
 
-See the [Savepoints integration guide](plugins/team-harness/docs/savepoints-integration.md) for configuring your personal Notion destination and generating copy-ready User Rules. Do **not** paste the committed [docs/engineering-invariants.md](docs/engineering-invariants.md) template directly; it contains a placeholder destination.
+See the [Savepoints integration guide](plugins/team-harness/docs/savepoints-integration.md) for configuring your personal Notion destination and generating copy-ready User Rules. Do **not** paste the committed [docs/engineering-invariants.md](docs/engineering-invariants.md) template directly; it contains a placeholder destination. **Regenerate and re-paste** after pulling changes to engineering invariants (including Cloud hooks / Node detect-recover).
 
 ## Plan validator
 
