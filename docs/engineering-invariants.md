@@ -62,11 +62,13 @@
 
 - **Layer 2a (`afterFileEdit` / format hook) is agent ergonomics only** — not a substitute for Husky, pre-commit checks, or CI.
 
-### Cursor Cloud Node (repos with `.nvmrc`)
+### Cursor Cloud Node
 
 Ordinary agent command shells are platform-controlled; they may resolve `/exec-daemon/node` even when the Build installed the pinned major under `/usr/local/bin`. Processes you wire in `environment.json` (`start`, applicable terminals with `cloud-agent-session-path.sh`) are not ordinary agent shells. The append log `~/.cursor/team-harness-cloud-node-path.log` describes the **start process only**, not your commands.
 
-Before Node-sensitive work (install, test, typecheck, lint, build, or a commit that runs hooks), from the **repository root**:
+**Unpinned repositories** (no `.nvmrc` and no `scripts/cloud-agent-session-path.sh` — e.g. editorial-workflow, savepoints-lite): ordinary shells may still show `/exec-daemon/node` v22.x. **Platform Node is expected.** Do **not** run session-path sourcing or pin recovery; hook and verify recipes run on platform Node unless the repo documents otherwise.
+
+**Detection and recovery apply only** when the repository has **both** a `.nvmrc` pin **and** `scripts/cloud-agent-session-path.sh` at the repo root. Before Node-sensitive work there (install, test, typecheck, lint, build, or a commit that runs hooks), from the **repository root**:
 
 ```sh
 want=$(grep -v '^[[:space:]]*#' .nvmrc | grep -v '^[[:space:]]*$' | head -1 | tr -d '[:space:]' | sed 's/^v//' | cut -d. -f1)
@@ -80,7 +82,7 @@ If `want` differs from `have` or `path` is `/exec-daemon/node`, you are on the p
 . scripts/cloud-agent-session-path.sh && npm run typecheck
 ```
 
-Rerun detect in that same command. If the pinned major still does not match, report the mismatch — do not claim recovery succeeded. Sourcing does not persist to the next independent command — source again every time. Do not set `BASH_ENV`, edit shell rc files, wrap `node`/`npm`, or rewrite `/exec-daemon/node`. When you report verification, state which Node major ran; a pass on the platform Node does not prove a pass on the pinned major.
+Rerun detect in that same command. If the pinned major still does not match, report the mismatch — do not claim recovery succeeded. Sourcing **may not** persist across independent commands — **do not assume** persistence; source again when Node-sensitive work runs in a **new** invocation. (A persistent agent Shell session may keep PATH across turns — record that for hosted H-A2; still source again when unsure or in a fresh invocation.) Do not set `BASH_ENV`, edit shell rc files, wrap `node`/`npm`, or rewrite `/exec-daemon/node`. When you report verification, state which Node major ran; a pass on the platform Node does not prove a pass on the pinned major.
 
 ## Session log
 
