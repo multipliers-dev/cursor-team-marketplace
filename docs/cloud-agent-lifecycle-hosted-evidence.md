@@ -203,12 +203,12 @@ Verified **merged** via GitHub API or public merge SHAs (2026-12-15).
 | --- | --- | --- |
 | renovate-workflow | [#90](https://github.com/multipliers-dev/renovate-workflow/pull/90) (1.18.0), [#92](https://github.com/multipliers-dev/renovate-workflow/pull/92) (1.18.1) | `073076cc…`, `6871ca62…` |
 | portfolio | [#176](https://github.com/mastermichaelt/portfolio/pull/176) (1.18.0), [#180](https://github.com/mastermichaelt/portfolio/pull/180) (1.18.1) | `12c0f54f…`, `8da326cc…` |
-| codenames-ai-guesser | [#682](https://github.com/multipliers-dev/codenames-ai-guesser/pull/682) (1.18.1 re-sync) | `ba9f95e6…` |
+| codenames-ai-guesser | [#679](https://github.com/multipliers-dev/codenames-ai-guesser/pull/679) (1.18.0), [#682](https://github.com/multipliers-dev/codenames-ai-guesser/pull/682) (1.18.1 re-sync) | `d530753d…`, `ba9f95e6…` |
 | resumes | [#277](https://github.com/mastermichaelt/resumes/pull/277) (1.18.0), [#278](https://github.com/mastermichaelt/resumes/pull/278) (1.18.1) | `9e098c5d…`, `79607e04…` |
 | editorial-workflow | [#43](https://github.com/multipliers-dev/editorial-workflow/pull/43) (1.18.1 re-sync) | `ed49d2e4…` |
 | savepoints-lite | [#29](https://github.com/multipliers-dev/savepoints-lite/pull/29) (migration), [#30](https://github.com/multipliers-dev/savepoints-lite/pull/30) (1.18.1), [#31](https://github.com/multipliers-dev/savepoints-lite/pull/31) (pack stdout fix) | `8a8de5e9…`, `6f1bee9b…`, `da6c7097…` |
 
-**Count:** 7 marketplace + 12 consumer = **19** merged PRs listed above (each verified merged via GitHub API `merged: true`).
+**Count:** 7 marketplace + 13 consumer = **20** merged PRs listed above (each verified merged via GitHub API `merged: true`).
 
 ---
 
