@@ -37,6 +37,8 @@ Published CLI for consumers: `@multipliers-dev/plan-validator` in [packages/plan
 
 Savepoints Lite distribution: [savepoints-integration.md](docs/savepoints-integration.md). Canonical skills are vendored under `vendor/savepoints-lite/` (synced from the root devDependency pin).
 
+Hosted hook verification contracts (H-C1 / H-PKG, operators): [cloud-hosted-hook-verification.md](docs/cloud-hosted-hook-verification.md).
+
 **Plugin install alone does not wire `package.json` `prepare`, `.husky/` contents, or `.cursor/environment.json`.** When Cloud Agents are expected, wiring includes committed `environment.json` lifecycle and, when `.nvmrc` pins a newer major, Node-from-`.nvmrc` Build/session PATH — not only `prepare`. See `/cloud-hooks-bootstrap`.
 
 Node detect + same-command recovery live in [`docs/engineering-invariants.md`](../../docs/engineering-invariants.md) (User Rules / `npm run generate:engineering-invariants-local`), not a vendored `AGENTS.md` block.

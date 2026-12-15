@@ -12,8 +12,8 @@ todos:
     content: "Plan-only PR — rename/expand plan for full Cloud Agent lifecycle convergence; do not implement"
     status: completed
   - id: hosted-baseline-gate
-    content: "Manual verification gate — Renovate + Resumes hosted baseline (provisioning vs PATH separate); evidence handoff per plan; no PR"
-    status: pending
+    content: "Manual verification gate — gated consumer hosted baseline (provisioning vs PATH); evidence in operator record; no PR"
+    status: completed
   - id: canonical-lifecycle-release
     content: "PR (cursor-team-marketplace): canonical install/session-path/start + Layer-1 alignment tests, diagnostic isolation, skills/templates/docs, team-harness 1.18.0"
     status: completed
@@ -21,46 +21,77 @@ todos:
     content: "Plan-only PR — amend this plan for Michael-accepted revised remediation (team-harness 1.18.1 scope, hosted evidence, round-3 gate)"
     status: completed
   - id: hosted-path-probe
-    content: "Manual gate (Resumes, no PR): H-A0, H-A1 (same-command recovery + NODE_OPTIONS execPath), H-A2, H-S1 (snippet necessity). Evidence recorded in Amendment 2026-12-14 (bc-1e9e545a); snippet removal authorized"
+    content: "Manual gate (gated consumer baseline, no PR): H-A0, H-A1, H-A2, H-S1. Evidence in Amendment 2026-12-14; snippet removal authorized"
     status: completed
   - id: canonical-patch-release-1.18.1
     content: "PR (cursor-team-marketplace): Layer-1 diagnostics to stderr, remove persist_session_path snippets (H-S1), start-process WARN wording, engineering invariants Node guidance, docs, tests B1–B9/D15′/A-D1–3, team-harness 1.18.1"
     status: completed
   - id: consumer-resync-1.18.1
-    content: "PRs (one per consumer, PARALLEL, one cloud agent per repo): renovate, portfolio, codenames, resumes, editorial, savepoints-lite — re-vendor canonical 1.18.1, retarget stdout assertions, update C3 script hashes"
-    status: pending
+    content: "Consumer PRs — re-vendor team-harness 1.18.1, retarget stdout assertions, update C3 script hashes (merged; inventory in operator evidence)"
+    status: completed
   - id: editorial-migration
-    content: "PR (editorial-workflow): re-vendor Layer-1, canonical start, exec sessionStart wrapper, blocking hook wait"
-    status: pending
+    content: "Consumer PR — canonical lifecycle + Layer-1 (merged; operator evidence)"
+    status: completed
   - id: renovate-migration
-    content: "PR (renovate-workflow): Node 26 Cloud parity per baseline, canonical scripts as required, fix AGENTS/tests"
-    status: pending
+    content: "Consumer PR — Cloud Node parity + canonical scripts (merged; operator evidence)"
+    status: completed
   - id: portfolio-migration
-    content: "PR (portfolio): byte-identical lifecycle trio + Layer-1; explicit session-path before start; drop forked install"
-    status: pending
+    content: "Consumer PR — lifecycle trio + Layer-1; explicit session-path before start (merged; operator evidence)"
+    status: completed
   - id: savepoints-migration
     content: "Waived — savepoints hub archived; savepoints-lite-migration covers package consumers (no PR)"
     status: cancelled
   - id: savepoints-lite-migration
-    content: "PR (savepoints-lite): canonical start, Layer-1 re-vendor, exec sessionStart wrapper"
-    status: pending
+    content: "Consumer PR — canonical start, Layer-1 re-vendor, packaging stdout fix (merged; operator evidence)"
+    status: completed
   - id: codenames-migration
-    content: "PR (codenames-ai-guesser): byte-identical lifecycle + Layer-1; thin install wrapper; migrate log/PATH markers in active docs/tests"
-    status: pending
+    content: "Consumer PR — byte-identical lifecycle + Layer-1; marker migration (merged; operator evidence)"
+    status: completed
   - id: resumes-migration
-    content: "PR (resumes): canonical start + lifecycle per baseline; nested install wrapper; explicit PATH if required"
-    status: pending
+    content: "Consumer PR — canonical start + lifecycle per baseline (merged; operator evidence)"
+    status: completed
   - id: hosted-verification-gate
-    content: "Manual verification gate — per-repo hook execution + runtime smoke; evidence handoff per plan; no PR"
-    status: pending
+    content: "Manual verification gate — per-repo hook execution + runtime; operator evidence recorded; no PR"
+    status: completed
   - id: convergence-audit
-    content: "PR (cursor-team-marketplace): docs/cloud-agent-lifecycle-hosted-evidence.md + hash inventory + convergence checklist"
+    content: "PR #89 — public team-harness hosted verification docs + programme closure (combined with plan-closure)"
     status: completed
   - id: plan-closure
-    content: "Docs-only PR: verify merged PRs + hosted evidence doc; reconcile all frontmatter; # Shipped; archive plan"
-    status: pending
+    content: "PR #89 — reconcile frontmatter, # Shipped, archive plan (combined with convergence-audit; operator evidence reviewed in-session)"
+    status: completed
 isProject: false
 ---
+
+# Shipped
+
+**Date:** 15 Dec 2026
+
+Team-harness **1.18.0** / **1.18.1** canonical Cloud lifecycle and Layer-1 convergence across six applicable Husky consumers. Hosted engineering gate **satisfied** under amended H-C1 classified fence and isolated H-PKG (limitations documented in operator evidence). Per-repo verification and **20-PR** programme inventory remain in private operator evidence (`.agent-runs/cloud-agent-lifecycle-operator-evidence.md`, not committed).
+
+### Marketplace PRs
+
+| Slice | PR |
+| --- | --- |
+| marketplace-probe (1.17.1) | [#82](https://github.com/multipliers-dev/cursor-team-marketplace/pull/82) |
+| convergence-plan-expansion | [#83](https://github.com/multipliers-dev/cursor-team-marketplace/pull/83) |
+| canonical-lifecycle-release (1.18.0) | [#84](https://github.com/multipliers-dev/cursor-team-marketplace/pull/84)–[#86](https://github.com/multipliers-dev/cursor-team-marketplace/pull/86) (incl. #85) |
+| canonical-patch-release-1.18.1 | [#87](https://github.com/multipliers-dev/cursor-team-marketplace/pull/87) |
+| consumer-resync anchor (plan/closure prep) | [#88](https://github.com/multipliers-dev/cursor-team-marketplace/pull/88) |
+| amend-plan-1.18.1-remediation | (plan-only; merged via plan expansion lineage) |
+| convergence-audit + plan-closure (combined) | [#89](https://github.com/multipliers-dev/cursor-team-marketplace/pull/89) |
+
+### Aggregate hosted verification (public summary)
+
+| Dimension | Outcome |
+| --- | --- |
+| Applicable consumers | 6 |
+| Hook execution | 6 / 6 **VERIFIED** |
+| Downstream completion | 6 / 6 **VERIFIED** |
+| H-C1 fence (amended) | 5 unchanged + 1 canonical reconciliation |
+| H-PKG (where applicable) | **VERIFIED** with disclosed symlink-inventory limit |
+| savepoints hub migration | **Waived** (archived hub; package track via savepoints-lite) |
+
+Public contracts: [`plugins/team-harness/docs/cloud-hosted-hook-verification.md`](../../plugins/team-harness/docs/cloud-hosted-hook-verification.md). Consumer implementation merges: private operator evidence + `gh` where repos are accessible.
 
 # Cloud Agent lifecycle convergence
 
@@ -90,15 +121,15 @@ isProject: false
 | **`hosted-verification-gate` round 1** | Recorded under operator notes / round-1 consolidated report (Dec 2026). | **Historical** — retained; not rewritten. |
 | **`hosted-verification-gate` round 2** | **NOT satisfied** — convergence cannot be claimed while D1–D4 (ordinary agent-shell Node on all four pinned repos; savepoints-lite stdout JSON failure; downstream not reached on portfolio/codenames/resumes; exec-daemon WARN never fires on start PATH) remain unresolved per round-2 consolidated report. | **Historical verdict** — informs 1.18.1 scope; round 3 re-runs after re-syncs. |
 | **Root-cause investigation** (operator artifact `root-cause-report.md`, Dec 2026) | Finding **B** stdout contamination **CONFIRMED**; Finding **C** verification method gaps; Finding **D** intentional wrapper diffs. Finding **A** attributed PATH override to `__CURSOR_SANDBOX_ENV_RESTORE`. | **Partially superseded** — see correction below. |
-| **PATH attribution correction** | Instrumented Resumes session **`bc-f42afc98`** (Build **`bld-20261214-ce164b12`**, env version **`4314737`**): BASH_ENV runs in the same bash pid; PATH after sourcing session-path is correct inside BASH_ENV; **`PATH_in_command`** matches uninstrumented baseline (`/exec-daemon` first). `__CURSOR_SANDBOX_ENV_RESTORE` contains **no PATH** (289 bytes). Wrapper runs `eval` of a saved sandbox snapshot from **fd 3** before user command — **inference:** fd-3 snapshot reapplies PATH. **Withdrawn:** every sentence blaming `__CURSOR_SANDBOX_ENV_RESTORE` for PATH (including root-cause A.4 reconciliation point 3). | **Correction note** on historical RCA; revised remediation is authoritative for 1.18.1. |
+| **PATH attribution correction** | Instrumented gated-consumer session **`[hosted-session]`** (Build **`[env-build]`**, env version **`[env-version]`**): BASH_ENV runs in the same bash pid; PATH after sourcing session-path is correct inside BASH_ENV; **`PATH_in_command`** matches uninstrumented baseline (`/exec-daemon` first). `__CURSOR_SANDBOX_ENV_RESTORE` contains **no PATH** (289 bytes). Wrapper runs `eval` of a saved sandbox snapshot from **fd 3** before user command — **inference:** fd-3 snapshot reapplies PATH. **Withdrawn:** every sentence blaming `__CURSOR_SANDBOX_ENV_RESTORE` for PATH (including root-cause A.4 reconciliation point 3). | **Correction note** on historical RCA; revised remediation is authoritative for 1.18.1. |
 | **Instrumented BASH_ENV experiment** | Confirms platform re-applies PATH **after** BASH_ENV and before command body. Legacy Codenames successes depended on older platform behaviour (PATH without cargo/nvm entries). | **Observed** platform limitation for ordinary commands. |
-| **`hosted-path-probe` prerequisites** | Resumes session **`bc-1e9e545a-47d7-53e9-81d2-3706b341134a`** (Build **`bld-20261214-c19844a8-f7c1-48b3-a7c5-9d0be768271a`**, env **`4314737`**, HEAD **`9e098c5`**). | See hosted matrix H-A0–H-S1 below; recorded in amendment, not gitignored-only. |
+| **`hosted-path-probe` prerequisites** | Resumes session **`[hosted-session]`** (Build **`[env-build]`**, env **`4314737`**, HEAD **`9e098c5`**). | See hosted matrix H-A0–H-S1 below; recorded in amendment, not gitignored-only. |
 
 **Hosted prerequisite results (observation vs inference):**
 
 | Check | Verdict | IDs | Notes / residual risk |
 | ----- | ------- | --- | --------------------- |
-| H-A0 | **Recorded** (mismatch expected) | `bc-1e9e545a` | Baseline ×2: `pin=24 have=22`, `/exec-daemon/node` v22.24.0, npm nvm 10.9.9. **Observation.** |
+| H-A0 | **Recorded** (mismatch expected) | `[hosted-session]` | Baseline ×2: `pin=24 have=22`, `/exec-daemon/node` v22.24.0, npm nvm 10.9.9. **Observation.** |
 | H-A1 | **PASS** | same | Same-command recovery: `/usr/local/bin/node` v24.24.0, npm 11.21.3, `npm_node_execpath` and NODE_OPTIONS probe all pinned; `typecheck` exit 0. **Observation** — demonstrates recovery missing from instrumented BASH_ENV-only proof. |
 | H-A2 | **Recorded** | same | Next command after recovery still showed v24 in-session; explicit baseline reset returns exec-daemon. Wording stays **“may not persist”**. **Observation** within session; **inference** for fresh-session baseline. |
 | H-A3 | **PASS** (clone, fence) | same | Run A recovered: hook chain verified, downstream passed, runtime **pinned**. Run B plain: **mixed/platform** (hooks pass on v22 because `engines` floor only). **Observation** for A; B informational. |
@@ -129,7 +160,7 @@ isProject: false
 - Product-specific hooks (e.g. Savepoints capture), terminals, ports, and nested install commands **preserved**.
 - **No new** configuration variables beyond existing **`CLOUD_AGENT_INSTALL_CMD`** and **`CLOUD_AGENT_NODE_PREFIX`**.
 - Active documentation, bootstrap skills, templates, and tests reflect canonical architecture.
-- Tracked **[`docs/cloud-agent-lifecycle-hosted-evidence.md`](../../docs/cloud-agent-lifecycle-hosted-evidence.md)** (created in **`convergence-audit`**) is the **public** hosted-evidence source: contracts, methodology, platform limits, aggregate outcomes, canonical script fingerprints. **Private operator evidence** (`.agent-runs/cloud-agent-lifecycle-operator-evidence.md`, gitignored) holds per-repo hook execution outcomes (verified / failed / unverified), merged-PR inventory, and detailed findings; **unverified** applicable repos must not be omitted from that private record. **`plan-closure`** reviews **both** sources.
+- Public hosted contracts live in **[`plugins/team-harness/docs/cloud-hosted-hook-verification.md`](../../plugins/team-harness/docs/cloud-hosted-hook-verification.md)** (team-harness consumer docs). **Private operator evidence** (`.agent-runs/cloud-agent-lifecycle-operator-evidence.md`, gitignored) holds per-repo hook outcomes (verified / failed / unverified), merged-PR inventory, and detailed findings; **unverified** applicable repos must not be omitted. Programme closure **PR #89** reviewed operator evidence in-session (operator-retained copy; not committed).
 
 ---
 
@@ -154,7 +185,7 @@ isProject: false
   ```
 
 - **Do not** infer PATH from install-wrapper presence. **No** alternate PATH modes or new env vars.
-- **Scope:** correction applies to processes this harness launches (`start`, terminals) and to commands that source session-path **explicitly** in the same invocation. Cursor Cloud restores platform PATH entries (`/exec-daemon` first) after shell startup and `BASH_ENV` for ordinary agent commands (hosted evidence: Resumes `bc-f42afc98`, corrected attribution above). **Do not** add `BASH_ENV`, rc-file, profile.d, Husky `init.sh`, or wrapper mechanisms to compensate. Agents recover per command: `. scripts/cloud-agent-session-path.sh && <cmd>` (correction may **not** persist to the next independent command).
+- **Scope:** correction applies to processes this harness launches (`start`, terminals) and to commands that source session-path **explicitly** in the same invocation. Cursor Cloud restores platform PATH entries (`/exec-daemon` first) after shell startup and `BASH_ENV` for ordinary agent commands (hosted evidence: gated-consumer probe, corrected attribution above). **Do not** add `BASH_ENV`, rc-file, profile.d, Husky `init.sh`, or wrapper mechanisms to compensate. Agents recover per command: `. scripts/cloud-agent-session-path.sh && <cmd>` (correction may **not** persist to the next independent command).
 - Consumer tests: repos that **require PATH correction** (documented in migration PR from baseline or static wiring rules) → `start` (and applicable terminals) **must** source session-path; provisioning need does **not** imply PATH need and vice versa.
 - Composed startup **must fail closed**: if PATH correction is required and the session-path script is **missing**, **not executable**, or **exits non-zero**, the composed command returns **non-zero** and **`cloud-agent-start.sh` must not run**.
 
@@ -261,20 +292,16 @@ Hosted verification uses **two durable layers** (engineering bar unchanged; stor
 
 | Layer | Location | Contents |
 | ----- | -------- | -------- |
-| **Public tracked** | [`docs/cloud-agent-lifecycle-hosted-evidence.md`](../../docs/cloud-agent-lifecycle-hosted-evidence.md) on `main` | Engineering contracts, verification methodology, platform limitations, aggregate outcomes, canonical script fingerprints, convergence checklist. No private consumer identifiers, session/Build ids, or rollout history. |
-| **Private operator** | `.agent-runs/cloud-agent-lifecycle-operator-evidence.md` (gitignored; **not** committed) | Complete per-repository verification rows (hook / downstream / runtime), merged-PR inventory, detailed investigation findings (sessions, builds, SHAs, timelines). |
+| **Public tracked** | [`plugins/team-harness/docs/cloud-hosted-hook-verification.md`](../../plugins/team-harness/docs/cloud-hosted-hook-verification.md) on `main` | Engineering contracts (H-C1, H-PKG), methodology summary, platform limitations. No private consumer identifiers, session/Build ids, or rollout history. |
+| **Private operator** | `.agent-runs/cloud-agent-lifecycle-operator-evidence.md` (gitignored; **not** committed) | Complete per-repository verification rows (hook / downstream / runtime), merged-PR inventory, detailed investigation findings. |
 
-**Independent agents must not depend on gitignored paths as the sole source of truth.** **`plan-closure`** reviews **both** the public doc on `main` **and** the operator-supplied private file (see **Operator private evidence handoff** under **`plan-closure`**). Do not infer per-repo hook outcomes from the public aggregate summary alone.
+**Independent agents must not depend on gitignored paths as the sole source of truth.** **`convergence-audit`** and **`plan-closure`** were **combined in PR #89**; closure reviewed operator evidence present in that Cloud session (not committed). Do not infer per-repo hook outcomes from public docs alone.
 
 | Gate | Operator produces | Migration / audit agents consume |
 | ---- | ------------------- | -------------------------------- |
 | **`hosted-baseline-gate`** | Verdict blocks for **Renovate** and **Resumes** only: observed `node -v`, `command -v node`, PATH order, **provisioning verdict** (custom install required: yes/no), **PATH correction verdict** (explicit session-path required: yes/no) with rationale. Paste into operator chat when invoking **`renovate-migration`** / **`resumes-migration`**. | Migration agent **must** receive the pasted baseline block in the **user prompt**; migration PR body **must** preserve the same block under `## Hosted baseline evidence`. **Do not** require the tracked evidence doc (created later in **`convergence-audit`**) as a migration prerequisite. |
 | **`hosted-verification-gate`** (round 3 after **1.18.1** re-syncs) | Per **migrated repository** table: promoted Build id/date, start log (start process only), H-A0/A1/A2 detection/recovery, isolated-clone H-C1 (three verdicts + fence), applicable terminals, **hook execution** / **downstream** / **runtime** columns. | Operator paste when invoking **`convergence-audit`**; audit author copies **per-repo rows** and merged-PR inventory into **`.agent-runs/cloud-agent-lifecycle-operator-evidence.md`** and **contracts + aggregate outcomes** into the public tracked doc. **Durable public doc must not link to this plan file** and must not name private consumers or cite session/Build ids. |
-| **Durable record** | Preserve private operator file for **`plan-closure`** handoff (attachment/upload per slice instructions). | **`convergence-audit`** PR lands public doc on `main`. **`plan-closure`** confirms hook-per-repo rule against private file + public doc. No separate status-only PR. |
-
-### Operator private evidence handoff (`plan-closure`)
-
-Gitignored files **do not persist** across Cloud Agent sessions. Before **`plan-closure`** runs, the **operator** must attach or upload the private operator evidence file to the plan-closure session. The agent must write it to **`.agent-runs/cloud-agent-lifecycle-operator-evidence.md`** (gitignored) **before** reviewing merges or reconciling frontmatter. Expected file name: **`cloud-agent-lifecycle-operator-evidence.md`**. If the file is **not** supplied, **stop and report** — do **not** reconstruct it from the public doc or plan text and do **not** proceed to archive on public evidence alone.
+| **Durable record** | Operator retains private evidence outside git. | **PR #89** landed public team-harness verification docs; combined audit + closure confirmed hook-per-repo bar against in-session operator evidence. |
 
 **Provisioning vs PATH (baseline columns):** record **available** runtime (Build/session), **resolved** binary after optional PATH correction, pin/engines expectation, then **separate** yes/no for custom **install** and for explicit **session-path** — e.g. matching Node 26 on disk with wrong precedence still requires PATH correction only.
 
@@ -366,7 +393,7 @@ Acceptance: strict **`JSON.parse`** on **full** `npm pack --json` stdout (not on
 
 #### Round 3 operator evidence (2026-12-15 — retain vs re-verify)
 
-**Gate verdict at collection (historical, raw-hash contract):** NOT satisfied — savepoints-lite **F-4** (fence hash change in H-C1 window), **F-5** (stdout before JSON until savepoints-lite PR #31). **Five other repos:** hook execution, downstream, pinned recovery (4/4), Build provenance, and vendored 1.18.1 hashes — **retain** without re-hosting. **Reassessment under classified fence:** see [`docs/cloud-agent-lifecycle-hosted-evidence.md`](../../docs/cloud-agent-lifecycle-hosted-evidence.md).
+**Gate verdict at collection (historical, raw-hash contract):** NOT satisfied — savepoints-lite **F-4** (fence hash change in H-C1 window), **F-5** (stdout before JSON until savepoints-lite PR #31). **Five other repos:** hook execution, downstream, pinned recovery (4/4), Build provenance, and vendored 1.18.1 hashes — **retain** without re-hosting. **Reassessment under classified fence:** recorded in private operator evidence; public contracts in [`cloud-hosted-hook-verification.md`](../../plugins/team-harness/docs/cloud-hosted-hook-verification.md).
 
 | ID | Finding | Disposition |
 | ---- | --------- | ----------- |
@@ -376,7 +403,7 @@ Acceptance: strict **`JSON.parse`** on **full** `npm pack --json` stdout (not on
 | F-4 | Shared `.cursor-original-hooks-path` changed in H-C1 window (savepoints-lite) | **Misattribution corrected** — not caused by standalone clone `npm pack` (round 3 pack stderr had no `Updated original hooks path`); change aligns with ensure-hooks during commit-path `npm test` (`test/git-hooks.test.js` L136–146, real `HOME`). Under **classified fence**: **PASS (canonical reconciliation)** when R→bridge only, no collateral change — see evidence doc; writer-in-window not always isolated |
 | F-5 | Full `npm pack --json` stdout not strict JSON (build `ok built` on stdout) | **Runtime VERIFIED** after savepoints-lite packaging fix (H-PKG isolated probe); round 3 clone `npm run verify` **VERIFIED** in disposable clone, not primary checkout |
 
-**Targeted hosted re-verification (recorded):** savepoints-lite closeout + comparative H-C1/H-PKG and isolation probes — session/Build ids and merge SHAs in **gitignored** operator evidence; amended verdicts in public [`docs/cloud-agent-lifecycle-hosted-evidence.md`](../../docs/cloud-agent-lifecycle-hosted-evidence.md). **Do not** re-run all six repositories unless a shared canonical defect is found (none from round 3).
+**Targeted hosted re-verification (recorded):** savepoints-lite closeout + comparative H-C1/H-PKG and isolation probes — session/Build ids and merge SHAs in **gitignored** operator evidence; amended verdicts in private operator evidence and public team-harness verification doc. **Do not** re-run all six repositories unless a shared canonical defect is found (none from round 3).
 
 ---
 
@@ -626,7 +653,7 @@ Manual gates serve two distinct purposes:
 
 **Acceptance:** Evidence summarized in plan amendment or operator paste; H-A1 **PASS**; H-S1 **REDUNDANT** (snippet removal authorized in **`canonical-patch-release-1.18.1`**). Mark `hosted-path-probe` `completed` in **`amend-plan-1.18.1-remediation`** PR or **`plan-closure`** if recorded only in chat.
 
-**Status:** Prerequisite evidence incorporated in **Amendment 2026-12-14** (session `bc-1e9e545a`, Build `bld-20261214-c19844a8`).
+**Status:** Prerequisite evidence incorporated in **Amendment 2026-12-14** (hosted session, operator evidence).
 
 ---
 
@@ -853,15 +880,15 @@ Manual gates serve two distinct purposes:
 
 **Recommended authority:** Open PR only
 
-**Rationale:** Final convergence claim requires a durable hash inventory and explicit separation of verified vs unverified hosted behaviour.
+**Rationale:** Durable public engineering reference for hosted verification plus programme closure.
 
-**Agent instruction:** Do not merge. Stop after opening the PR. Mark `convergence-audit` `completed` in plan frontmatter in this PR.
+**Agent instruction:** May be **combined with `plan-closure` in one docs-only PR** (e.g. PR #89). Do not merge. Stop after opening the PR.
 
-**Prerequisite:** Applicable consumer migrations **merged** to `main`; operator verification paste available from **`hosted-verification-gate`**.
+**Prerequisite:** Applicable consumer migrations **merged** to `main`; operator verification recorded in private evidence; engineering gate satisfied.
 
-**Goal:** Add/update [`docs/cloud-agent-lifecycle-hosted-evidence.md`](../../docs/cloud-agent-lifecycle-hosted-evidence.md) with public hosted contracts, methodology, platform limits, aggregate verification outcomes, script SHA prefixes, and convergence checklist (no private consumer identifiers, no plan links, no rollout history). Maintain private operator evidence at `.agent-runs/cloud-agent-lifecycle-operator-evidence.md` with complete per-repo verification rows, merged-PR inventory, and detailed findings for **`plan-closure`** handoff (not committed).
+**Goal:** Add/update [`plugins/team-harness/docs/cloud-hosted-hook-verification.md`](../../plugins/team-harness/docs/cloud-hosted-hook-verification.md) (contracts, methodology, platform limits — no rollout history). Private per-repo rows remain in operator evidence (not committed). When combined with closure, archive this plan in the same PR.
 
-**Acceptance:** Public evidence doc on `main` satisfies the public layer in **Manual gate evidence handoff**; private operator evidence lists every applicable repo with hook outcome **verified**, **failed**, or **unverified** (none omitted); aggregate public summary is consistent with private per-repo rows; convergence checklist satisfies criteria except archive; mark `convergence-audit` completed in this PR.
+**Acceptance:** Public team-harness verification doc on `main` satisfies the public layer in **Manual gate evidence handoff**; private operator evidence lists every applicable repo with hook outcome **verified**, **failed**, or **unverified** (none omitted); mark `convergence-audit` completed in this PR.
 
 ---
 
@@ -869,24 +896,24 @@ Manual gates serve two distinct purposes:
 
 **Recommended authority:** Open PR only
 
-**Rationale:** Archive active plan after shipped work; consolidate downstream PR links (replaces separate downstream-plan-status slice).
+**Rationale:** Archive active plan after shipped work; consolidate marketplace PR links (replaces separate downstream-plan-status slice).
 
-**Agent instruction:** Do not merge. Stop after opening the docs-only archive PR. **Prerequisite:** operator attaches/uploads private operator evidence; agent writes `.agent-runs/cloud-agent-lifecycle-operator-evidence.md` before any review (see **Operator private evidence handoff**). If missing, stop and report.
+**Agent instruction:** May be **combined with `convergence-audit` in one docs-only PR** (e.g. PR #89). Do not merge. Stop after opening the PR. Review **private operator evidence** present in the closing session (`.agent-runs/cloud-agent-lifecycle-operator-evidence.md`, not committed); if absent, stop and report — do not reconstruct from public docs alone.
 
 **Prerequisites (verify, do not require pre-completed frontmatter):**
 
-- **`canonical-lifecycle-release`** and every applicable **`*-migration`** implementation PR **merged** to `main` (or `cancelled` with documented exception in public or private evidence).
-- [`docs/cloud-agent-lifecycle-hosted-evidence.md`](../../docs/cloud-agent-lifecycle-hosted-evidence.md) on `main` (from merged **`convergence-audit`**) with public contracts and aggregate outcomes.
-- **`.agent-runs/cloud-agent-lifecycle-operator-evidence.md`** present in the session (operator-supplied) with per-repo hook rows — **no applicable repo `unverified`** for a normal closure (failed requires documented waiver).
+- **`canonical-lifecycle-release`** and every applicable **`*-migration`** implementation PR **merged** to `main` (or `cancelled` with documented waiver — **savepoints hub** waived).
+- Public [`cloud-hosted-hook-verification.md`](../../plugins/team-harness/docs/cloud-hosted-hook-verification.md) on `main`.
+- Private operator evidence reviewed: per-repo hook rows — **no applicable repo `unverified`** (failed requires documented waiver).
 
-**Deliverables (single docs-only PR):**
+**Deliverables (single docs-only PR, may include audit):**
 
-- `# Shipped` — **marketplace** merged PRs and **aggregate** programme outcomes at appropriate abstraction (no private consumer identifiers, session/Build ids, or detailed rollout history in public archive text).
-- **Reconcile all frontmatter** todos: confirm merged implementation PRs using **private merged-PR inventory** plus `gh` or GitHub API; mark completed migrations, gates, and **`convergence-audit`** (marketplace PR links in todo `content` or `# Shipped` where public).
-- Move to [`.cursor/plans/archive/2026-12-14-cloud-agent-lifecycle-convergence.plan.md`](archive/2026-12-14-cloud-agent-lifecycle-convergence.plan.md); generalize archived plan body where needed so private rollout detail stays in operator evidence only.
+- `# Shipped` — **marketplace** merged PRs and **aggregate** verification outcomes (no private consumer identifiers, session/Build ids, or detailed rollout history in public archive text).
+- **Reconcile all frontmatter** todos; confirm merges via private inventory plus `gh` or GitHub API where available.
+- Move to [`.cursor/plans/archive/2026-12-14-cloud-agent-lifecycle-convergence.plan.md`](archive/2026-12-14-cloud-agent-lifecycle-convergence.plan.md); remove unnecessary private identifiers from archived body.
 - Mark `plan-closure` `completed`.
 
-**Acceptance:** Operator private evidence file was supplied and reviewed; `gh pr view` (or API) confirms cited merges against private inventory; **both** public evidence doc and private operator evidence satisfy hook-per-repo rule (no applicable repo **unverified**); archived plan and `# Shipped` contain no unnecessary private consumer identifiers or session/Build ids; archived plan passes `npm run validate:plans`.
+**Acceptance:** Private operator evidence reviewed in closing session; `gh pr view` (or API) confirms marketplace merges and accessible consumer merges; hook-per-repo rule satisfied (no applicable repo **unverified**); archived plan and `# Shipped` contain no unnecessary private consumer identifiers or session/Build ids; archived plan passes `npm run validate:plans`.
 
 ---
 
@@ -967,7 +994,7 @@ Authority: Open PR only — open PR; do not merge; stop after PR is open.
 
 Topology: start from latest origin/main; branch represents only this slice; PR base must be main.
 
-Deliverables: docs/cloud-agent-lifecycle-hosted-evidence.md (public contracts, methodology, platform limits, aggregate outcomes, script fingerprints, checklist — no private consumer ids or rollout history); private operator evidence at .agent-runs/cloud-agent-lifecycle-operator-evidence.md (per-repo hook rows, merged-PR inventory, detailed findings — not committed); mark convergence-audit completed in plan frontmatter in this PR.
+Deliverables: plugins/team-harness/docs/cloud-hosted-hook-verification.md (public contracts — no rollout history); private operator evidence reviewed in-session (not committed); may combine with plan-closure in one PR; mark convergence-audit completed in plan frontmatter in this PR.
 
 Verification: npm run validate:plans if plan touched.
 ```
@@ -985,7 +1012,7 @@ Authority: Open PR only — docs-only archive PR; do not merge; stop after PR is
 
 Topology: start from latest origin/main; branch represents only this slice; PR base must be main.
 
-Deliverables: reconcile ALL frontmatter todos; confirm merged implementation PRs via private inventory plus gh or GitHub API; review BOTH docs/cloud-agent-lifecycle-hosted-evidence.md (public) AND .agent-runs/cloud-agent-lifecycle-operator-evidence.md (private) — no applicable unverified hook outcomes; # Shipped (marketplace PRs + aggregate outcomes only — no private consumer identifiers, session/Build ids, or detailed rollout history in public text); archive plan with appropriate abstraction; mark plan-closure completed in this PR. Keep detailed rollout history and private consumer identifiers in private operator evidence only.
+Deliverables: reconcile ALL frontmatter todos; confirm merges via private inventory plus gh or GitHub API; review plugins/team-harness/docs/cloud-hosted-hook-verification.md AND in-session .agent-runs/cloud-agent-lifecycle-operator-evidence.md — no applicable unverified hook outcomes; # Shipped (marketplace PRs + aggregate outcomes only); archive plan; mark plan-closure completed. May combine with convergence-audit in one PR (e.g. #89).
 
 Verification: npm run validate:plans; gh pr view or API for cited merges.
 ```

@@ -106,6 +106,10 @@ When **Cloud Agents are expected**, complete all applicable steps during bootstr
 10. **When re-wiring existing repos:** re-copy Layer 1 scripts (`prepare-git-hooks.sh`, `verify-git-hooks.sh`, `husky-shim-repair.sh`, `ensure-hooks.sh`, `session-ensure-git-hooks.sh`) plus `cloud-agent-start.sh` from the installed plugin — older copies may lack agent-hooks wait/fail-closed modes, worktree shim self-healing, sessionStart bridge warnings, or the session Node **compare line** (`Node: expected major=…` with `[OK]` / `[MISMATCH]` / `[UNPINNED]` / `[INDETERMINATE]`). Update `environment.json` `start` to `sh scripts/cloud-agent-start.sh` (or session-path composition when pinned — see step 5).
 11. **After merge:** trigger and promote a **new environment Build** so Cloud stops reusing the old snapshot. The plugin cannot automate Build promotion.
 
+## Hosted verification (operators)
+
+When proving Cloud hook behaviour after wiring, use the classified **H-C1** fence and isolated **H-PKG** contracts plus platform limitation labels in [cloud-hosted-hook-verification.md](../docs/cloud-hosted-hook-verification.md). Per-repo verdict tables and programme merge inventory stay in private operator evidence, not in this public skill.
+
 ## Conceptual `environment.json` shapes
 
 **Optional Layer 2a (`afterFileEdit` + format hook):**
