@@ -528,6 +528,7 @@ Per-repo H-A0, H-A1, H-A2, and H-A3 (pinned repos) run in **`hosted-verification
 | H-C1 | Shared-dispatcher hook clone per repo | three verdicts + fence unchanged; **no** `npm pack` in clone |
 | H-PKG | savepoints-lite packaging (isolated local hooks) | strict `JSON.parse` on full `npm pack --json` stdout |
 | H-D | Start log / WARN wording | describes start process only |
+
 ### Consumer configuration
 
 | ID | Case | Assert |
@@ -915,13 +916,17 @@ Verification: repo documented local/CI test recipe (C3/X-1); savepoints-lite npm
 
 Execute hosted-verification-gate round 3 only after all consumer-resync-1.18.1 PRs merged and each repo has a new Build.
 
+Prerequisite (targeted savepoints-lite re-verification): merged savepoints-lite PR #31 (packaging stderr fix) and a fresh promoted Savepoints Lite environment Build whose snapshot includes that merge — do not reuse the post–#30 re-sync Build alone.
+
 Authority: Manual verification gate — do not commit or open a PR; stop after per-repo operator paste table.
 
 Topology: n/a (no PR).
 
-Deliverables: per migrated repository row with hook execution, downstream completion, and Node runtime (pinned/platform/mixed) recorded separately; H-C1 hook clone; savepoints-lite H-PKG + fence re-check; retain valid round 3 rows for other repos; H-A0–H-A2 per pinned repo; F-1–F-3 recorded; paste for convergence-audit per Manual gate evidence handoff.
+Targeted scope: re-host savepoints-lite only for H-C1 fence re-check + H-PKG strict full npm pack --json. Retain round 3 operator evidence for the other five migrated repositories (editorial-workflow, portfolio, codenames-ai-guesser, resumes, renovate-workflow) — do not re-run their hosted sessions unless a new shared canonical defect is found (none from round 3).
 
-Verification: operator Cloud sessions; never lifecycle-bearing npm ci/pack/prepare in primary checkout; H-PKG uses isolated local hooks only.
+Deliverables: per migrated repository row with hook execution, downstream completion, and Node runtime (pinned/platform/mixed) recorded separately; savepoints-lite H-C1 hook-only clone (three verdicts + fence unchanged); savepoints-lite H-PKG + fence re-check; retained round 3 rows for the other five repos; H-A0–H-A2 per pinned repo where applicable; F-1–F-3 recorded; paste for convergence-audit per Manual gate evidence handoff.
+
+Verification: operator Cloud sessions; never lifecycle-bearing npm ci/pack/prepare in primary checkout. H-C1 shared-dispatcher clone: prohibit any npm pack invocation (including --dry-run, --ignore-scripts, and --json) — packaging verification belongs exclusively in H-PKG with isolated local hook configuration (disposable checkout, core.hooksPath under the checkout, HOME without ~/.cursor/agent-hooks). H-PKG: strict JSON.parse on full npm pack --json stdout after savepoints-lite PR #31 is on the promoted Build.
 ```
 
 ### convergence-audit
