@@ -124,12 +124,12 @@ isProject: false
 - **Node detect/recover instructions:** centralized in [`docs/engineering-invariants.md`](../../docs/engineering-invariants.md); operators regenerate User Rules (`npm run generate:engineering-invariants-local`). Per-repo `AGENTS.md` may carry repo-specific notes but does not byte-sync a team-harness block.
 - **Diagnostics scope:** start-process diagnostics (log, compare line, exec-daemon WARN) describe the **start process only** and are never accepted as evidence of ordinary-shell resolution.
 - **Layer-1 stdout contract:** lifecycle/hook scripts write diagnostics to **stderr**; stdout is reserved for callers (machine-readable output).
-- **Every migrated repository** has hosted **hook execution** recorded as **verified**, **failed**, or **unverified** — **separately** from **downstream completion** and from **actual Node runtime** (pinned / platform / mixed) — convergence claims and normal **plan-closure** are blocked while any applicable repo remains **unverified** (failed may ship only with documented exception in the evidence doc).
+- **Every migrated repository** has hosted **hook execution** recorded as **verified**, **failed**, or **unverified** — **separately** from **downstream completion** and from **actual Node runtime** (pinned / platform / mixed) — convergence claims and normal **plan-closure** are blocked while any applicable repo remains **unverified** (failed may ship only with documented waiver in private operator evidence or a noted exception in the public doc).
 - **Diagnostic failures cannot prevent** mandatory hook readiness checks; hook readiness failures **propagate** start exit status.
 - Product-specific hooks (e.g. Savepoints capture), terminals, ports, and nested install commands **preserved**.
 - **No new** configuration variables beyond existing **`CLOUD_AGENT_INSTALL_CMD`** and **`CLOUD_AGENT_NODE_PREFIX`**.
 - Active documentation, bootstrap skills, templates, and tests reflect canonical architecture.
-- Tracked **[`docs/cloud-agent-lifecycle-hosted-evidence.md`](../../docs/cloud-agent-lifecycle-hosted-evidence.md)** (created in **`convergence-audit`**) is the durable hosted-evidence source; **`convergence-audit`** records script hashes, canonical release version + merge SHA, per-repo configuration, merged PR links, and per-repo hook execution outcomes; **unverified** rows must not be omitted.
+- Tracked **[`docs/cloud-agent-lifecycle-hosted-evidence.md`](../../docs/cloud-agent-lifecycle-hosted-evidence.md)** (created in **`convergence-audit`**) is the **public** hosted-evidence source: contracts, methodology, platform limits, aggregate outcomes, canonical script fingerprints. **Private operator evidence** (`.agent-runs/cloud-agent-lifecycle-operator-evidence.md`, gitignored) holds per-repo hook execution outcomes (verified / failed / unverified), merged-PR inventory, and detailed findings; **unverified** applicable repos must not be omitted from that private record. **`plan-closure`** reviews **both** sources.
 
 ---
 
@@ -257,13 +257,24 @@ flowchart TD
 
 ## Manual gate evidence handoff
 
-Gitignored operator notes (e.g. under `.agent-runs/`) are **supplementary** only — **independent agents must not depend on gitignored paths** as the sole source of truth.
+Hosted verification uses **two durable layers** (engineering bar unchanged; storage location split for the public marketplace):
+
+| Layer | Location | Contents |
+| ----- | -------- | -------- |
+| **Public tracked** | [`docs/cloud-agent-lifecycle-hosted-evidence.md`](../../docs/cloud-agent-lifecycle-hosted-evidence.md) on `main` | Engineering contracts, verification methodology, platform limitations, aggregate outcomes, canonical script fingerprints, convergence checklist. No private consumer identifiers, session/Build ids, or rollout history. |
+| **Private operator** | `.agent-runs/cloud-agent-lifecycle-operator-evidence.md` (gitignored; **not** committed) | Complete per-repository verification rows (hook / downstream / runtime), merged-PR inventory, detailed investigation findings (sessions, builds, SHAs, timelines). |
+
+**Independent agents must not depend on gitignored paths as the sole source of truth.** **`plan-closure`** reviews **both** the public doc on `main` **and** the operator-supplied private file (see **Operator private evidence handoff** under **`plan-closure`**). Do not infer per-repo hook outcomes from the public aggregate summary alone.
 
 | Gate | Operator produces | Migration / audit agents consume |
 | ---- | ------------------- | -------------------------------- |
 | **`hosted-baseline-gate`** | Verdict blocks for **Renovate** and **Resumes** only: observed `node -v`, `command -v node`, PATH order, **provisioning verdict** (custom install required: yes/no), **PATH correction verdict** (explicit session-path required: yes/no) with rationale. Paste into operator chat when invoking **`renovate-migration`** / **`resumes-migration`**. | Migration agent **must** receive the pasted baseline block in the **user prompt**; migration PR body **must** preserve the same block under `## Hosted baseline evidence`. **Do not** require the tracked evidence doc (created later in **`convergence-audit`**) as a migration prerequisite. |
-| **`hosted-verification-gate`** (round 3 after **1.18.1** re-syncs) | Per **migrated repository** table: promoted Build id/date, start log (start process only), H-A0/A1/A2 detection/recovery, isolated-clone H-C1 (three verdicts + fence), applicable terminals, **hook execution** / **downstream** / **runtime** columns. | Operator paste when invoking **`convergence-audit`**; audit author copies **per-repo rows** into **gitignored** `.agent-runs/` operator evidence and **contracts + aggregate outcomes** into the public tracked doc. **Durable public doc must not link to this plan file** and must not name private consumers or cite session/Build ids. |
-| **Durable record** | — | **`convergence-audit`** PR adds/updates [`docs/cloud-agent-lifecycle-hosted-evidence.md`](../../docs/cloud-agent-lifecycle-hosted-evidence.md) on `main` (public contracts, methodology, aggregate verification summary). **`plan-closure`** reads this file on `main`; per-repo detail remains in `.agent-runs/` for operators. No separate status-only PR. |
+| **`hosted-verification-gate`** (round 3 after **1.18.1** re-syncs) | Per **migrated repository** table: promoted Build id/date, start log (start process only), H-A0/A1/A2 detection/recovery, isolated-clone H-C1 (three verdicts + fence), applicable terminals, **hook execution** / **downstream** / **runtime** columns. | Operator paste when invoking **`convergence-audit`**; audit author copies **per-repo rows** and merged-PR inventory into **`.agent-runs/cloud-agent-lifecycle-operator-evidence.md`** and **contracts + aggregate outcomes** into the public tracked doc. **Durable public doc must not link to this plan file** and must not name private consumers or cite session/Build ids. |
+| **Durable record** | Preserve private operator file for **`plan-closure`** handoff (attachment/upload per slice instructions). | **`convergence-audit`** PR lands public doc on `main`. **`plan-closure`** confirms hook-per-repo rule against private file + public doc. No separate status-only PR. |
+
+### Operator private evidence handoff (`plan-closure`)
+
+Gitignored files **do not persist** across Cloud Agent sessions. Before **`plan-closure`** runs, the **operator** must attach or upload the private operator evidence file to the plan-closure session. The agent must write it to **`.agent-runs/cloud-agent-lifecycle-operator-evidence.md`** (gitignored) **before** reviewing merges or reconciling frontmatter. Expected file name: **`cloud-agent-lifecycle-operator-evidence.md`**. If the file is **not** supplied, **stop and report** — do **not** reconstruct it from the public doc or plan text and do **not** proceed to archive on public evidence alone.
 
 **Provisioning vs PATH (baseline columns):** record **available** runtime (Build/session), **resolved** binary after optional PATH correction, pin/engines expectation, then **separate** yes/no for custom **install** and for explicit **session-path** — e.g. matching Node 26 on disk with wrong precedence still requires PATH correction only.
 
@@ -848,9 +859,9 @@ Manual gates serve two distinct purposes:
 
 **Prerequisite:** Applicable consumer migrations **merged** to `main`; operator verification paste available from **`hosted-verification-gate`**.
 
-**Goal:** Add/update [`docs/cloud-agent-lifecycle-hosted-evidence.md`](../../docs/cloud-agent-lifecycle-hosted-evidence.md) with public hosted contracts, methodology, platform limits, aggregate verification outcomes, script SHA prefixes, and convergence checklist (no private consumer identifiers, no plan links, no rollout history). Record per-repo verification rows in gitignored `.agent-runs/` operator evidence for plan-closure.
+**Goal:** Add/update [`docs/cloud-agent-lifecycle-hosted-evidence.md`](../../docs/cloud-agent-lifecycle-hosted-evidence.md) with public hosted contracts, methodology, platform limits, aggregate verification outcomes, script SHA prefixes, and convergence checklist (no private consumer identifiers, no plan links, no rollout history). Maintain private operator evidence at `.agent-runs/cloud-agent-lifecycle-operator-evidence.md` with complete per-repo verification rows, merged-PR inventory, and detailed findings for **`plan-closure`** handoff (not committed).
 
-**Acceptance:** Evidence doc on `main`; every applicable repo has hook outcome **verified**, **failed**, or **unverified** (none omitted); checklist satisfies convergence criteria except archive; mark `convergence-audit` completed in this PR.
+**Acceptance:** Public evidence doc on `main` satisfies the public layer in **Manual gate evidence handoff**; private operator evidence lists every applicable repo with hook outcome **verified**, **failed**, or **unverified** (none omitted); aggregate public summary is consistent with private per-repo rows; convergence checklist satisfies criteria except archive; mark `convergence-audit` completed in this PR.
 
 ---
 
@@ -860,21 +871,22 @@ Manual gates serve two distinct purposes:
 
 **Rationale:** Archive active plan after shipped work; consolidate downstream PR links (replaces separate downstream-plan-status slice).
 
-**Agent instruction:** Do not merge. Stop after opening the docs-only archive PR.
+**Agent instruction:** Do not merge. Stop after opening the docs-only archive PR. **Prerequisite:** operator attaches/uploads private operator evidence; agent writes `.agent-runs/cloud-agent-lifecycle-operator-evidence.md` before any review (see **Operator private evidence handoff**). If missing, stop and report.
 
 **Prerequisites (verify, do not require pre-completed frontmatter):**
 
-- **`canonical-lifecycle-release`** and every applicable **`*-migration`** implementation PR **merged** to `main` (or `cancelled` with documented exception in evidence doc).
-- [`docs/cloud-agent-lifecycle-hosted-evidence.md`](../../docs/cloud-agent-lifecycle-hosted-evidence.md) on `main` (from merged **`convergence-audit`**) with baseline + per-repo hook rows — **no applicable repo `unverified`** for a normal closure (failed requires documented waiver).
+- **`canonical-lifecycle-release`** and every applicable **`*-migration`** implementation PR **merged** to `main` (or `cancelled` with documented exception in public or private evidence).
+- [`docs/cloud-agent-lifecycle-hosted-evidence.md`](../../docs/cloud-agent-lifecycle-hosted-evidence.md) on `main` (from merged **`convergence-audit`**) with public contracts and aggregate outcomes.
+- **`.agent-runs/cloud-agent-lifecycle-operator-evidence.md`** present in the session (operator-supplied) with per-repo hook rows — **no applicable repo `unverified`** for a normal closure (failed requires documented waiver).
 
 **Deliverables (single docs-only PR):**
 
-- `# Shipped` — merged PRs only (include PR #82 / 1.17.1).
-- **Reconcile all frontmatter** in this PR: mark completed migrations, gates, and **`convergence-audit`** with merged PR URLs in todo `content` or `# Shipped` (no separate status-only PR).
-- Move to [`.cursor/plans/archive/2026-12-14-cloud-agent-lifecycle-convergence.plan.md`](archive/2026-12-14-cloud-agent-lifecycle-convergence.plan.md).
+- `# Shipped` — **marketplace** merged PRs and **aggregate** programme outcomes at appropriate abstraction (no private consumer identifiers, session/Build ids, or detailed rollout history in public archive text).
+- **Reconcile all frontmatter** todos: confirm merged implementation PRs using **private merged-PR inventory** plus `gh` or GitHub API; mark completed migrations, gates, and **`convergence-audit`** (marketplace PR links in todo `content` or `# Shipped` where public).
+- Move to [`.cursor/plans/archive/2026-12-14-cloud-agent-lifecycle-convergence.plan.md`](archive/2026-12-14-cloud-agent-lifecycle-convergence.plan.md); generalize archived plan body where needed so private rollout detail stays in operator evidence only.
 - Mark `plan-closure` `completed`.
 
-**Acceptance:** `gh pr view` confirms cited merges; evidence doc satisfies hook-per-repo rule; archived plan passes `npm run validate:plans`.
+**Acceptance:** Operator private evidence file was supplied and reviewed; `gh pr view` (or API) confirms cited merges against private inventory; **both** public evidence doc and private operator evidence satisfy hook-per-repo rule (no applicable repo **unverified**); archived plan and `# Shipped` contain no unnecessary private consumer identifiers or session/Build ids; archived plan passes `npm run validate:plans`.
 
 ---
 
@@ -955,7 +967,7 @@ Authority: Open PR only — open PR; do not merge; stop after PR is open.
 
 Topology: start from latest origin/main; branch represents only this slice; PR base must be main.
 
-Deliverables: docs/cloud-agent-lifecycle-hosted-evidence.md (baseline + per-repo hook outcomes); hash inventory vs canonical SHA; merged PR links; mark convergence-audit completed in plan frontmatter in this PR.
+Deliverables: docs/cloud-agent-lifecycle-hosted-evidence.md (public contracts, methodology, platform limits, aggregate outcomes, script fingerprints, checklist — no private consumer ids or rollout history); private operator evidence at .agent-runs/cloud-agent-lifecycle-operator-evidence.md (per-repo hook rows, merged-PR inventory, detailed findings — not committed); mark convergence-audit completed in plan frontmatter in this PR.
 
 Verification: npm run validate:plans if plan touched.
 ```
@@ -967,13 +979,15 @@ Verification: npm run validate:plans if plan touched.
 
 Execute plan-closure only. Do not implement new slices.
 
+Prerequisite: operator must attach/upload cloud-agent-lifecycle-operator-evidence.md to this session. Write it to .agent-runs/cloud-agent-lifecycle-operator-evidence.md (gitignored) before reviewing. If not supplied, stop and report — do not reconstruct from the public doc alone.
+
 Authority: Open PR only — docs-only archive PR; do not merge; stop after PR is open.
 
 Topology: start from latest origin/main; branch represents only this slice; PR base must be main.
 
-Deliverables: verify merged implementation PRs via gh; confirm docs/cloud-agent-lifecycle-hosted-evidence.md has no applicable unverified hook rows; reconcile ALL frontmatter todos with PR links; # Shipped; archive plan; mark plan-closure completed in this PR.
+Deliverables: reconcile ALL frontmatter todos; confirm merged implementation PRs via private inventory plus gh or GitHub API; review BOTH docs/cloud-agent-lifecycle-hosted-evidence.md (public) AND .agent-runs/cloud-agent-lifecycle-operator-evidence.md (private) — no applicable unverified hook outcomes; # Shipped (marketplace PRs + aggregate outcomes only — no private consumer identifiers, session/Build ids, or detailed rollout history in public text); archive plan with appropriate abstraction; mark plan-closure completed in this PR. Keep detailed rollout history and private consumer identifiers in private operator evidence only.
 
-Verification: npm run validate:plans; gh pr view for cited merges.
+Verification: npm run validate:plans; gh pr view or API for cited merges.
 ```
 
 ---

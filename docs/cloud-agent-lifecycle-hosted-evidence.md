@@ -21,7 +21,7 @@ Hosted verification uses a disposable clone whose `core.hooksPath` points at the
 | Fence verdict | Criteria |
 | --- | --- |
 | **PASS (unchanged)** | All fenced fields equal, including shared `.cursor-original-hooks-path`. |
-| **PASS (canonical reconciliation)** | Only delta: primary checkout `.husky/_` (no newline) → `/home/ubuntu/.cursor/husky-bridge` + newline; bridge **content** hashes, dispatcher symlink targets, gitconfig, and primary local config, status, HEAD, and `.husky/_` tree unchanged. |
+| **PASS (canonical reconciliation)** | Only delta: primary checkout `.husky/_` (no newline) → `~/.cursor/husky-bridge` + newline; bridge **content** hashes, dispatcher symlink targets, gitconfig, and primary local config, status, HEAD, and `.husky/_` tree unchanged. |
 | **FAIL** | Bridge → primary shim during the window; unexpected path values; bridge content change; symlink retarget; collateral primary or gitconfig change. |
 
 **Starting state:** A primary `.husky/_` value in `.cursor-original-hooks-path` is an **observed** outcome (often platform installer ordering), **not** the multi-checkout reconciled steady state. The bridge path remains the target after team-harness `ensure-hooks` runs.
@@ -76,7 +76,7 @@ For consumers whose release contract requires strict `JSON.parse` on **full** `n
 
 ## Aggregate hosted outcomes (amended classified contract)
 
-Six Cloud-enabled Husky consumers were migrated to team-harness **1.18.1** and re-verified on promoted environment Builds after re-sync.
+Six Cloud-enabled Husky consumers were migrated to team-harness **1.18.1** and re-verified on promoted Cloud environment builds after consumer re-sync.
 
 | Dimension | Summary |
 | --- | --- |
@@ -90,11 +90,11 @@ Six Cloud-enabled Husky consumers were migrated to team-harness **1.18.1** and r
 | **H-A1 recovery (pinned)** | 4 / 4 **VERIFIED** |
 | **H-C1 fence (amended)** | 5 **PASS (unchanged)**; 1 **PASS (canonical reconciliation)** |
 | **H-PKG** | 1 applicable consumer: **VERIFIED** under isolated hooks + strict JSON |
-| **Vendored script parity vs 1.18.1** | 6 / 6 **match** (3 public `main` raw hash, 3 private hosted H-P) |
-| **Raw-hash H-C1 contract (historical round 3)** | **NOT satisfied** (one consumer fence FAILED; packaging JSON FAILED until stderr fix) |
+| **Vendored script parity vs 1.18.1** | 6 / 6 **match** (hosted byte checks) |
+| **Raw-hash H-C1 contract (superseded)** | **NOT satisfied** under prior fence rules (one consumer fence FAILED; packaging JSON FAILED until stderr fix) |
 | **Amended gate (current contract)** | **Satisfied** for all six, with documented caveats below |
 
-**Caveats (criteria unchanged):** Round 3 fences for five consumers did not demonstrate isolation from a non-bridge baseline (all started at bridge). One consumer’s commit path runs ensure-hooks on real `HOME` inside tests/pre-commit; first writer in failing windows is **INFERRED**, not step-isolated. Probe sessions included **authority deviations** (unrequested Notion/MCP); see operator evidence.
+**Caveats (criteria unchanged):** Hosted fences for five consumers did not demonstrate isolation from a non-bridge baseline (all started at bridge). One consumer’s commit path runs ensure-hooks on real `HOME` inside tests/pre-commit; first writer in failing windows is **INFERRED**, not step-isolated. Comparative probes included **authority deviations** (unrequested ancillary tooling); details in operator evidence.
 
 ---
 
@@ -150,15 +150,15 @@ Consumers vendor a subset (start-only + Layer-1 where applicable). **Mismatch:**
 | Location | Contents |
 | --- | --- |
 | **`docs/cloud-agent-lifecycle-hosted-evidence.md`** (this file) | Contracts, methodology, platform limits, aggregate outcomes |
-| **`.agent-runs/cloud-agent-lifecycle-operator-evidence.md`** (gitignored) | Per-repo rows, session/Build ids, SHAs, PR inventory, timelines, authority deviations |
+| **`.agent-runs/cloud-agent-lifecycle-operator-evidence.md`** (gitignored; operator-supplied for plan-closure) | Per-repo verification rows, merged-PR inventory, detailed investigation findings |
 
-Independent agents must not treat gitignored paths as the **sole** source of truth; the public doc plus operator-maintained `.agent-runs/` evidence together support human plan-closure.
+**`plan-closure`** reviews both layers; do not treat this public file alone as per-repo hook evidence.
 
 ---
 
 ## Open items (generic)
 
-- Whether pinned consumers started at bridge before round 3 baseline or were reconciled earlier: **UNKNOWN** without boot-time orig telemetry in every session.
+- Whether pinned consumers started at bridge before the hosted baseline window or were reconciled earlier: **UNKNOWN** without boot-time orig telemetry.
 - Whether all `npm test` paths that invoke `npm pack` use isolated `HOME`: **UNKNOWN** for at least one pinned consumer.
 - npm **11.x** hook-path behaviour for dry-run pack + `prepare`: **UNKNOWN** (verification used npm 10.9.9 on unpinned path).
 - Multi-checkout effect of steady-state primary `.husky/_` orig value: **INFERRED**, not observed failure.
