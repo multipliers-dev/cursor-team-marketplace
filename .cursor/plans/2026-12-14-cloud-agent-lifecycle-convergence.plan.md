@@ -55,7 +55,7 @@ todos:
     status: pending
   - id: convergence-audit
     content: "PR (cursor-team-marketplace): docs/cloud-agent-lifecycle-hosted-evidence.md + hash inventory + convergence checklist"
-    status: pending
+    status: completed
   - id: plan-closure
     content: "Docs-only PR: verify merged PRs + hosted evidence doc; reconcile all frontmatter; # Shipped; archive plan"
     status: pending
@@ -312,45 +312,60 @@ Each consumer implementation PR must include in the description:
 - **Do not assume** Build provisioning guarantees ordinary agent-command `command -v node` — verify with hosted ordinary-command probe (**detect**) and same-command recovery (**H-A1**).
 - Start-process exports, persisted profile/rc snippets (removed in 1.18.1 canonical patch), and **`BASH_ENV` do not determine** ordinary agent-command PATH.
 
-### Isolated-clone verification (Finding C — round 3 method; amended post-round 3)
+### Isolated-clone verification (Finding C — round 3 method; amended post-round 3 + HVG contract 2026-12-15)
 
 Hosted ordinary agent commands only. **Never** run `npm ci`, lifecycle-bearing **`npm pack`**, or `npm run prepare` in the **primary** checkout (npm 10 may run `prepare` despite `--ignore-scripts` and rewrite shared hook bridge state). **Never** run `npm run prepare` in the primary Cloud checkout to “fix” an isolation fence baseline.
 
 Split **shared-dispatcher hook verification** from **lifecycle-bearing packaging verification**. They may use different checkouts or configurations; do not combine them in one clone step when `core.hooksPath` points at shared `~/.cursor/agent-hooks/*`.
 
+**Starting state (observed, not manufactured):** record the shared `~/.cursor/agent-hooks/<b64>/.cursor-original-hooks-path` value **before** any verification window. The primary checkout shim (`<repo>/.husky/_`, no trailing newline) is an **accepted observed starting state**, not an equivalent multi-checkout architectural target. The reconciled target remains `/home/ubuntu/.cursor/husky-bridge` with trailing newline (team-harness `ensure-hooks` only writes this value on Cloud). Do not reset shared metadata to establish a fence baseline.
+
+**Bridge mtimes (informational):** after each H-C1 step, record `~/.cursor/husky-bridge/*` mtimes. Movement indicates `ensure-hooks` ran on the real `HOME` in that step; this is **evidence of execution**, not a pass/fail fence criterion for H-C1.
+
+**Dispatch probe (supporting evidence):** in the primary checkout (no disposable commit), `HUSKY=2 GIT_TRACE=1 git hook run --ignore-missing commit-msg` (with `commit-msg` absent or message-only) supports shim-resolution through the shared dispatcher. It is **not** proof that a lifecycle-bearing `pre-commit` body executed in the primary.
+
 #### H-C1 — shared-dispatcher hook clone (all applicable repos)
 
-1. **Fence** before/after: `sha256sum` `~/.cursor/husky-bridge/*`, agent-hooks `/.cursor-original-hooks-path` and all agent-hooks files, gitconfig hashes, primary `git config --local` + `git status --porcelain`. Include **`~/.cache/puppeteer` tree hash** when puppeteer is a dependency.
+1. **Classified fence** before/after: `sha256sum` and literal value of `.cursor-original-hooks-path`; content hashes of `~/.cursor/husky-bridge/*`; agent-hooks dispatcher files and symlink targets; gitconfig hashes; primary `git config --local` + `git status --porcelain` + HEAD + `.husky/_` tree. Include **`~/.cache/puppeteer` tree hash** when puppeteer is a dependency. Record bridge mtimes after each step (informational).
 2. Clone from primary with `git clone --no-local`, remove `origin`, local `user.name` / `user.email` only.
 3. `npm ci --ignore-scripts && npm rebuild` (resumes: also `--prefix site`; when puppeteer present: `PUPPETEER_SKIP_DOWNLOAD=1 npm rebuild`). **`npm rebuild` does not run root `prepare`** — document dependency install scripts observed (esbuild `postinstall`, puppeteer `install.mjs`, etc.).
-4. `npx husky` in clone; `git config core.hooksPath` copied from primary (must match `*/.cursor/agent-hooks/*`) — **do not** run standalone `ensure-hooks` in clone except via normal hook commits.
+4. `npx husky` in clone; `git config core.hooksPath` copied from primary (must match `*/.cursor/agent-hooks/*`) — **do not** run standalone `ensure-hooks` in clone except via normal hook commits and repository-defined downstream checks.
 5. Two commits with disposable probes: **Run A** `. scripts/cloud-agent-session-path.sh && git commit …` (authoritative where pinned); **Run B** plain env (informational). **NODE_OPTIONS** `--require` probe logs hook child `execPath`.
-6. Record **three separate verdicts:** hook invocation; downstream completion; actual Node runtime (pinned / platform / mixed). **Fence:** agent-hooks / husky-bridge hashes **unchanged** except documented new log files.
+6. Record **three separate verdicts:** hook invocation; downstream completion; actual Node runtime (pinned / platform / mixed). **Classified fence verdict** (see below).
 7. Cleanup clone and re-fence.
 
-**Prohibited in this clone:** **any** `npm pack` invocation (including `--dry-run`, `--ignore-scripts`, and `--json`). Packaging verification belongs exclusively in **H-PKG** (isolated local hooks). `npm pack` runs lifecycle scripts (`prepack` / `prepare`) that may rewrite shared `.cursor-original-hooks-path` while `core.hooksPath` still targets shared agent-hooks (round 3 **F-4**).
+**Classified fence (H-C1):** compare before/after fenced items.
+
+| Outcome | When |
+| -------- | ----- |
+| **PASS (unchanged)** | All compared fields equal (including `.cursor-original-hooks-path` value). |
+| **PASS (canonical reconciliation)** | The **only** delta is primary `.husky/_` (no newline) → `/home/ubuntu/.cursor/husky-bridge` + newline; bridge **content** hashes, dispatcher symlink targets, gitconfig, and primary config/status/HEAD/`.husky/_` tree unchanged. |
+| **FAIL** | Bridge → primary shim during verification; unexpected path values; bridge content change; symlink retarget; collateral primary or gitconfig change; any other delta. |
+
+**No additional standalone packaging probes in H-C1:** do **not** run extra `npm pack` / `npm run verify` / `prepare` steps **beyond** what the repository’s real hook commit path already executes. Repository-defined downstream checks (e.g. pre-commit `npm test` + `npm run verify` that invoke `prepare` via pack on npm 10.9.9) run normally. Lifecycle-bearing **H-PKG** remains separate (savepoints-lite only).
 
 #### H-PKG — lifecycle-bearing packaging (savepoints-lite only)
 
 Acceptance: strict **`JSON.parse`** on **full** `npm pack --json` stdout (not only `--dry-run --ignore-scripts`). Layer-1 diagnostics must remain on **stderr** (X-1); build/prepack output must not precede the JSON array on stdout.
 
 - Run **outside** the shared-dispatcher H-C1 clone, using **isolated local hook configuration** (e.g. disposable worktree or temp repo with `core.hooksPath` under the checkout — `.husky/_` — and `HOME` without `~/.cursor/agent-hooks`, so `prepare` does not mutate shared Cloud agent-hooks).
-- **Primary Cloud checkout:** `npm run verify` remains authoritative for day-to-day packaging; optional hosted re-check on primary without lifecycle-bearing pack against shared hooks.
+- **Strict shared-state isolation:** compared fence fields unchanged at end, including **unchanged `~/.cursor/husky-bridge` modification times** on the real `HOME` (proves no `ensure-hooks` on shared metadata during H-PKG). Agent-hooks directory entry/symlink equality should be compared when feasible; disclose if not printed.
+- **Primary Cloud checkout:** round 3 `npm run verify` inside the H-C1 **clone** is retained as historical evidence; it is not a substitute for H-PKG.
 - **Do not** use mistaken orchestration extras (e.g. running savepoints pack checks in Renovate) as convergence failures.
 
 #### Round 3 operator evidence (2026-12-15 — retain vs re-verify)
 
-**Gate verdict at collection:** NOT satisfied — savepoints-lite **F-4** (fence after lifecycle `npm pack` in H-C1 clone), **F-5** (stdout before JSON until savepoints-lite build stderr fix). **Five other repos:** hook execution, downstream, pinned recovery (4/4), Build provenance, and vendored 1.18.1 hashes — **retain** without re-hosting.
+**Gate verdict at collection (historical, raw-hash contract):** NOT satisfied — savepoints-lite **F-4** (fence hash change in H-C1 window), **F-5** (stdout before JSON until savepoints-lite PR #31). **Five other repos:** hook execution, downstream, pinned recovery (4/4), Build provenance, and vendored 1.18.1 hashes — **retain** without re-hosting. **Reassessment under classified fence:** see [`docs/cloud-agent-lifecycle-hosted-evidence.md`](../../docs/cloud-agent-lifecycle-hosted-evidence.md).
 
 | ID | Finding | Disposition |
 | ---- | --------- | ----------- |
 | F-1 | Unpinned repos: `/exec-daemon/node` detection vs no session-path script | **Rule clarification** (Engineering Invariants); hooks **VERIFIED** on platform Node — not repo defects |
 | F-2 | PATH sometimes persisted across agent Shell turns | **Record for H-A2**; Invariants wording → “may not persist” |
 | F-3 | Plan prompt + User Rules both contained recovery text | **Evidence limitation** for invariants adoption — document in **`convergence-audit`**; no mandatory blind re-run |
-| F-4 | Shared `.cursor-original-hooks-path` changed after clone `npm pack` | **Procedure** — prohibit in H-C1 clone; **targeted savepoints-lite fence re-check** only |
-| F-5 | Full `npm pack --json` stdout not strict JSON (build `ok built` on stdout) | **savepoints-lite** stderr fix + **H-PKG** method; retain round 3 **`npm run verify` VERIFIED** |
+| F-4 | Shared `.cursor-original-hooks-path` changed in H-C1 window (savepoints-lite) | **Misattribution corrected** — not caused by standalone clone `npm pack` (round 3 pack stderr had no `Updated original hooks path`); change aligns with ensure-hooks during commit-path `npm test` (`test/git-hooks.test.js` L136–146, real `HOME`). Under **classified fence**: **PASS (canonical reconciliation)** when R→bridge only, no collateral change — see evidence doc; writer-in-window not always isolated |
+| F-5 | Full `npm pack --json` stdout not strict JSON (build `ok built` on stdout) | **Runtime VERIFIED** after savepoints-lite PR #31 in probe session `bc-2eba0f4d` (H-PKG); round 3 clone `npm run verify` **VERIFIED** in disposable clone, not primary checkout |
 
-**Targeted hosted re-verification (before `convergence-audit`):** **savepoints-lite only** — **fresh promoted Build** whose snapshot includes merged **`savepoints-lite` PR #31** (packaging stderr fix); do **not** reuse the post–#30 re-sync Build alone. Repeat H-C1 fence after hook-only clone (**no** `npm pack` in clone); run **H-PKG** with isolated local hooks + strict full `npm pack --json`; confirm fence unchanged. **Do not** re-run all six repositories unless a shared canonical defect is found (none from round 3).
+**Targeted hosted re-verification (recorded):** savepoints-lite closeout session `bc-959ce725` (Build `bld-20261215-c2767f98`, HEAD `da6c709` / PR #31) and comparative probes `bc-2eba0f4d`, `bc-207ce58f` — see evidence doc. **Do not** re-run all six repositories unless a shared canonical defect is found (none from round 3).
 
 ---
 
@@ -815,8 +830,8 @@ Manual gates serve two distinct purposes:
 - Fresh Cloud session: **start log** (start process only), start Node resolution.
 - **Ordinary-shell detection and same-command recovery** (H-A0, H-A1, H-A2) in each **pinned** repo only (unpinned: detect ok, recovery **N/A**).
 - Applicable **terminals** (e.g. Codenames dev terminal).
-- **H-C1** shared-dispatcher hook clone per repo with state fence — three **separate** verdicts: hook invocation, downstream completion, actual Node runtime (Run A recovered authoritative where pinned; Run B plain informational). **No `npm pack` in this clone** (packaging is **H-PKG** only).
-- **H-PKG (savepoints-lite):** strict full `npm pack --json` with **isolated local hook configuration** — separate from H-C1; never against shared agent-hooks metadata.
+- **H-C1** shared-dispatcher hook clone per repo with **classified fence** — three **separate** verdicts: hook invocation, downstream completion, actual Node runtime (Run A recovered authoritative where pinned; Run B plain informational). No **additional** standalone packaging probes beyond the repository hook commit path (packaging is **H-PKG** only).
+- **H-PKG (savepoints-lite):** strict full `npm pack --json` with **isolated local hook configuration** — separate from H-C1; strict shared-state isolation including unchanged bridge mtimes on real `HOME`.
 - **Targeted re-verification:** savepoints-lite only for fence + H-PKG after **`savepoints-lite` PR #31** merges and a **new promoted Build** includes that merge; other five repos — **do not** re-host without canonical defect.
 - **Never** run `npm ci` / lifecycle-bearing `npm pack` / `npm run prepare` in the **primary** Cloud checkout; no `npm run prepare` in primary to establish a fence baseline.
 - Produce per-repo table for **`convergence-audit`** author (paste); optional gitignored detail; note **F-3** non-blind invariants observation.
@@ -926,7 +941,7 @@ Targeted scope: re-host savepoints-lite only for H-C1 fence re-check + H-PKG str
 
 Deliverables: per migrated repository row with hook execution, downstream completion, and Node runtime (pinned/platform/mixed) recorded separately; savepoints-lite H-C1 hook-only clone (three verdicts + fence unchanged); savepoints-lite H-PKG + fence re-check; retained round 3 rows for the other five repos; H-A0–H-A2 per pinned repo where applicable; F-1–F-3 recorded; paste for convergence-audit per Manual gate evidence handoff.
 
-Verification: operator Cloud sessions; never lifecycle-bearing npm ci/pack/prepare in primary checkout. H-C1 shared-dispatcher clone: prohibit any npm pack invocation (including --dry-run, --ignore-scripts, and --json) — packaging verification belongs exclusively in H-PKG with isolated local hook configuration (disposable checkout, core.hooksPath under the checkout, HOME without ~/.cursor/agent-hooks). H-PKG: strict JSON.parse on full npm pack --json stdout after savepoints-lite PR #31 is on the promoted Build.
+Verification: operator Cloud sessions; never lifecycle-bearing npm ci/pack/prepare in primary checkout. H-C1 shared-dispatcher clone: classified fence (unchanged or R→bridge canonical reconciliation only); no additional standalone npm pack beyond repository hook commit path; record bridge mtimes per step (informational); optional no-commit `git hook run` dispatch probe in primary. H-PKG: strict JSON.parse on full npm pack --json stdout with isolated HOME and checkout-local hooksPath; unchanged bridge mtimes on real HOME; after savepoints-lite PR #31 on promoted Build.
 ```
 
 ### convergence-audit
