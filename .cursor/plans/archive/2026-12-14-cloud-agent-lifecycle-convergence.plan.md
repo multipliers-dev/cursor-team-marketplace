@@ -91,7 +91,7 @@ Team-harness **1.18.0** / **1.18.1** canonical Cloud lifecycle and Layer-1 conve
 | H-PKG (where applicable) | **VERIFIED** with disclosed symlink-inventory limit |
 | savepoints hub migration | **Waived** (archived hub; package track via savepoints-lite) |
 
-Public contracts: [`plugins/team-harness/docs/cloud-hosted-hook-verification.md`](../../plugins/team-harness/docs/cloud-hosted-hook-verification.md). Consumer implementation merges: private operator evidence + `gh` where repos are accessible.
+Public contracts: [`plugins/team-harness/docs/cloud-hosted-hook-verification.md`](../../../plugins/team-harness/docs/cloud-hosted-hook-verification.md). Consumer implementation merges: private operator evidence + `gh` where repos are accessible.
 
 # Cloud Agent lifecycle convergence
 
@@ -100,7 +100,7 @@ Public contracts: [`plugins/team-harness/docs/cloud-hosted-hook-verification.md`
 | Phase | Outcome |
 | ----- | ------- |
 | **Original scope** | Diagnostic compare line in portable `cloud-agent-start.sh` ([Codenames #678](https://github.com/multipliers-dev/codenames-ai-guesser/pull/678) structure) and byte-copy to portfolio/savepoints. |
-| **Shipped** | Slice **`marketplace-probe`** merged as [PR #82](https://github.com/multipliers-dev/cursor-team-marketplace/pull/82) — team-harness **1.17.1** (`cloud-agent-start` compare line, [`scripts/cloud-agent-start-probe.test.ts`](../../scripts/cloud-agent-start-probe.test.ts) matrix 1–11). |
+| **Shipped** | Slice **`marketplace-probe`** merged as [PR #82](https://github.com/multipliers-dev/cursor-team-marketplace/pull/82) — team-harness **1.17.1** (`cloud-agent-start` compare line, [`scripts/cloud-agent-start-probe.test.ts`](../../../scripts/cloud-agent-start-probe.test.ts) matrix 1–11). |
 | **Investigation** | Cross-repo `origin/main` audit found lifecycle/Layer-1 forks (Codenames install/path/start, portfolio install sudo delta, editorial pre-wait ensure-hooks, renovate Node 26 vs lean Cloud wiring, 1.17.1 auto session-path sourcing, diagnostic/`set -eu` coupling). |
 | **Expanded objective** | **Full convergence** on **byte-identical shared infrastructure** vendored from team-harness — not identical `environment.json`, terminals, or install command strings. |
 
@@ -152,7 +152,7 @@ Public contracts: [`plugins/team-harness/docs/cloud-hosted-hook-verification.md`
 - **Required PATH correction** is explicit in `environment.json` **`start`** and applicable terminals (lifecycle processes this harness controls) and covered by consumer config tests. **Ordinary agent commands are platform-controlled and are not guaranteed to resolve the pinned Node.**
 - **Node provisioning** and **PATH correction** decided separately from baseline evidence: matching installed Node major does **not** exempt a repo from explicit PATH correction for **`start`** / terminals when their resolution is wrong.
 - **Detection and recovery:** in every repo that pins Node, hosted evidence shows the ordinary-shell mismatch is **detected** (pin vs `node -v`) and **recoverable** by sourcing `scripts/cloud-agent-session-path.sh` in the **same command invocation** (resolved `/usr/local/bin/node` of the pinned major, including npm children, verified with `npm_node_execpath` and the NODE_OPTIONS execPath probe). Non-persistence between independent commands is **recorded**. No criterion requires automatic correction in every agent command.
-- **Node detect/recover instructions:** centralized in [`docs/engineering-invariants.md`](../../docs/engineering-invariants.md); operators regenerate User Rules (`npm run generate:engineering-invariants-local`). Per-repo `AGENTS.md` may carry repo-specific notes but does not byte-sync a team-harness block.
+- **Node detect/recover instructions:** centralized in [`docs/engineering-invariants.md`](../../../docs/engineering-invariants.md); operators regenerate User Rules (`npm run generate:engineering-invariants-local`). Per-repo `AGENTS.md` may carry repo-specific notes but does not byte-sync a team-harness block.
 - **Diagnostics scope:** start-process diagnostics (log, compare line, exec-daemon WARN) describe the **start process only** and are never accepted as evidence of ordinary-shell resolution.
 - **Layer-1 stdout contract:** lifecycle/hook scripts write diagnostics to **stderr**; stdout is reserved for callers (machine-readable output).
 - **Every migrated repository** has hosted **hook execution** recorded as **verified**, **failed**, or **unverified** — **separately** from **downstream completion** and from **actual Node runtime** (pinned / platform / mixed) — convergence claims and normal **plan-closure** are blocked while any applicable repo remains **unverified** (failed may ship only with documented waiver in private operator evidence or a noted exception in the public doc).
@@ -160,7 +160,7 @@ Public contracts: [`plugins/team-harness/docs/cloud-hosted-hook-verification.md`
 - Product-specific hooks (e.g. Savepoints capture), terminals, ports, and nested install commands **preserved**.
 - **No new** configuration variables beyond existing **`CLOUD_AGENT_INSTALL_CMD`** and **`CLOUD_AGENT_NODE_PREFIX`**.
 - Active documentation, bootstrap skills, templates, and tests reflect canonical architecture.
-- Public hosted contracts live in **[`plugins/team-harness/docs/cloud-hosted-hook-verification.md`](../../plugins/team-harness/docs/cloud-hosted-hook-verification.md)** (team-harness consumer docs). **Private operator evidence** (`.agent-runs/cloud-agent-lifecycle-operator-evidence.md`, gitignored) holds per-repo hook outcomes (verified / failed / unverified), merged-PR inventory, and detailed findings; **unverified** applicable repos must not be omitted. Programme closure **PR #89** reviewed operator evidence in-session (operator-retained copy; not committed).
+- Public hosted contracts live in **[`plugins/team-harness/docs/cloud-hosted-hook-verification.md`](../../../plugins/team-harness/docs/cloud-hosted-hook-verification.md)** (team-harness consumer docs). **Private operator evidence** (`.agent-runs/cloud-agent-lifecycle-operator-evidence.md`, gitignored) holds per-repo hook outcomes (verified / failed / unverified), merged-PR inventory, and detailed findings; **unverified** applicable repos must not be omitted. Programme closure **PR #89** reviewed operator evidence in-session (operator-retained copy; not committed).
 
 ---
 
@@ -168,7 +168,7 @@ Public contracts: [`plugins/team-harness/docs/cloud-hosted-hook-verification.md`
 
 ### Node provisioning
 
-- Retain portable [`cloud-agent-install.sh`](../../plugins/team-harness/scripts/cloud-agent-install.sh) contract: **`CLOUD_AGENT_INSTALL_CMD`** or arguments; comment-aware **`.nvmrc` at `REPO_ROOT`** (not invocation cwd); dependency command with cwd **`REPO_ROOT`**. **1.18.1:** remove **`persist_session_path`** profile.d / rc writes (H-S1 **REDUNDANT**); existing markers on old Builds are inert.
+- Retain portable [`cloud-agent-install.sh`](../../../plugins/team-harness/scripts/cloud-agent-install.sh) contract: **`CLOUD_AGENT_INSTALL_CMD`** or arguments; comment-aware **`.nvmrc` at `REPO_ROOT`** (not invocation cwd); dependency command with cwd **`REPO_ROOT`**. **1.18.1:** remove **`persist_session_path`** profile.d / rc writes (H-S1 **REDUNDANT**); existing markers on old Builds are inert.
 - **Incorporate** portfolio privileged install fallback (`sudo -n` / writable prefix) into canonical install.
 - **Preserve** **`CLOUD_AGENT_NODE_PREFIX`** (default `/usr/local`).
 - Dependency commands live in **thin wrappers** only (e.g. [`portfolio/scripts/cloud-agent-bootstrap-install.sh`](https://github.com/multipliers-dev/portfolio/blob/main/scripts/cloud-agent-bootstrap-install.sh) pattern).
@@ -176,7 +176,7 @@ Public contracts: [`plugins/team-harness/docs/cloud-hosted-hook-verification.md`
 
 ### Session PATH correction
 
-- **Single algorithm:** Codenames-style reorder **`/usr/local/bin` first**, dedupe, **`hash -r`** in [`cloud-agent-session-path.sh`](../../plugins/team-harness/scripts/cloud-agent-session-path.sh).
+- **Single algorithm:** Codenames-style reorder **`/usr/local/bin` first**, dedupe, **`hash -r`** in [`cloud-agent-session-path.sh`](../../../plugins/team-harness/scripts/cloud-agent-session-path.sh).
 - **`cloud-agent-start.sh` does not source session-path.**
 - **Enable PATH** only via explicit shell composition:
 
@@ -292,7 +292,7 @@ Hosted verification uses **two durable layers** (engineering bar unchanged; stor
 
 | Layer | Location | Contents |
 | ----- | -------- | -------- |
-| **Public tracked** | [`plugins/team-harness/docs/cloud-hosted-hook-verification.md`](../../plugins/team-harness/docs/cloud-hosted-hook-verification.md) on `main` | Engineering contracts (H-C1, H-PKG), methodology summary, platform limitations. No private consumer identifiers, session/Build ids, or rollout history. |
+| **Public tracked** | [`plugins/team-harness/docs/cloud-hosted-hook-verification.md`](../../../plugins/team-harness/docs/cloud-hosted-hook-verification.md) on `main` | Engineering contracts (H-C1, H-PKG), methodology summary, platform limitations. No private consumer identifiers, session/Build ids, or rollout history. |
 | **Private operator** | `.agent-runs/cloud-agent-lifecycle-operator-evidence.md` (gitignored; **not** committed) | Complete per-repository verification rows (hook / downstream / runtime), merged-PR inventory, detailed investigation findings. |
 
 **Independent agents must not depend on gitignored paths as the sole source of truth.** **`convergence-audit`** and **`plan-closure`** were **combined in PR #89**; closure reviewed operator evidence present in that Cloud session (not committed). Do not infer per-repo hook outcomes from public docs alone.
@@ -393,7 +393,7 @@ Acceptance: strict **`JSON.parse`** on **full** `npm pack --json` stdout (not on
 
 #### Round 3 operator evidence (2026-12-15 — retain vs re-verify)
 
-**Gate verdict at collection (historical, raw-hash contract):** NOT satisfied — savepoints-lite **F-4** (fence hash change in H-C1 window), **F-5** (stdout before JSON until savepoints-lite PR #31). **Five other repos:** hook execution, downstream, pinned recovery (4/4), Build provenance, and vendored 1.18.1 hashes — **retain** without re-hosting. **Reassessment under classified fence:** recorded in private operator evidence; public contracts in [`cloud-hosted-hook-verification.md`](../../plugins/team-harness/docs/cloud-hosted-hook-verification.md).
+**Gate verdict at collection (historical, raw-hash contract):** NOT satisfied — savepoints-lite **F-4** (fence hash change in H-C1 window), **F-5** (stdout before JSON until savepoints-lite PR #31). **Five other repos:** hook execution, downstream, pinned recovery (4/4), Build provenance, and vendored 1.18.1 hashes — **retain** without re-hosting. **Reassessment under classified fence:** recorded in private operator evidence; public contracts in [`cloud-hosted-hook-verification.md`](../../../plugins/team-harness/docs/cloud-hosted-hook-verification.md).
 
 | ID | Finding | Disposition |
 | ---- | --------- | ----------- |
@@ -721,7 +721,7 @@ Manual gates serve two distinct purposes:
 
 **Prerequisite:** `marketplace-probe` merged (done).
 
-**Goal:** Single canonical team-harness release (**target 1.18.0**) implementing architecture above; expand Vitest matrices (install, PATH, diagnostic isolation); update [`cloud-hooks-bootstrap`](../../plugins/team-harness/skills/cloud-hooks-bootstrap/SKILL.md), [`repo-bootstrap`](../../plugins/team-harness/skills/repo-bootstrap/SKILL.md) template, README, versioning; document 1.17.1 → 1.18.0 consumer migration.
+**Goal:** Single canonical team-harness release (**target 1.18.0**) implementing architecture above; expand Vitest matrices (install, PATH, diagnostic isolation); update [`cloud-hooks-bootstrap`](../../../plugins/team-harness/skills/cloud-hooks-bootstrap/SKILL.md), [`repo-bootstrap`](../../../plugins/team-harness/skills/repo-bootstrap/SKILL.md) template, README, versioning; document 1.17.1 → 1.18.0 consumer migration.
 
 **Acceptance:**
 
@@ -886,7 +886,7 @@ Manual gates serve two distinct purposes:
 
 **Prerequisite:** Applicable consumer migrations **merged** to `main`; operator verification recorded in private evidence; engineering gate satisfied.
 
-**Goal:** Add/update [`plugins/team-harness/docs/cloud-hosted-hook-verification.md`](../../plugins/team-harness/docs/cloud-hosted-hook-verification.md) (contracts, methodology, platform limits — no rollout history). Private per-repo rows remain in operator evidence (not committed). When combined with closure, archive this plan in the same PR.
+**Goal:** Add/update [`plugins/team-harness/docs/cloud-hosted-hook-verification.md`](../../../plugins/team-harness/docs/cloud-hosted-hook-verification.md) (contracts, methodology, platform limits — no rollout history). Private per-repo rows remain in operator evidence (not committed). When combined with closure, archive this plan in the same PR.
 
 **Acceptance:** Public team-harness verification doc on `main` satisfies the public layer in **Manual gate evidence handoff**; private operator evidence lists every applicable repo with hook outcome **verified**, **failed**, or **unverified** (none omitted); mark `convergence-audit` completed in this PR.
 
@@ -903,14 +903,14 @@ Manual gates serve two distinct purposes:
 **Prerequisites (verify, do not require pre-completed frontmatter):**
 
 - **`canonical-lifecycle-release`** and every applicable **`*-migration`** implementation PR **merged** to `main` (or `cancelled` with documented waiver — **savepoints hub** waived).
-- Public [`cloud-hosted-hook-verification.md`](../../plugins/team-harness/docs/cloud-hosted-hook-verification.md) on `main`.
+- Public [`cloud-hosted-hook-verification.md`](../../../plugins/team-harness/docs/cloud-hosted-hook-verification.md) on `main`.
 - Private operator evidence reviewed: per-repo hook rows — **no applicable repo `unverified`** (failed requires documented waiver).
 
 **Deliverables (single docs-only PR, may include audit):**
 
 - `# Shipped` — **marketplace** merged PRs and **aggregate** verification outcomes (no private consumer identifiers, session/Build ids, or detailed rollout history in public archive text).
 - **Reconcile all frontmatter** todos; confirm merges via private inventory plus `gh` or GitHub API where available.
-- Move to [`.cursor/plans/archive/2026-12-14-cloud-agent-lifecycle-convergence.plan.md`](archive/2026-12-14-cloud-agent-lifecycle-convergence.plan.md); remove unnecessary private identifiers from archived body.
+- Move to [`.cursor/plans/archive/2026-12-14-cloud-agent-lifecycle-convergence.plan.md`](2026-12-14-cloud-agent-lifecycle-convergence.plan.md); remove unnecessary private identifiers from archived body.
 - Mark `plan-closure` `completed`.
 
 **Acceptance:** Private operator evidence reviewed in closing session; `gh pr view` (or API) confirms marketplace merges and accessible consumer merges; hook-per-repo rule satisfied (no applicable repo **unverified**); archived plan and `# Shipped` contain no unnecessary private consumer identifiers or session/Build ids; archived plan passes `npm run validate:plans`.
