@@ -37,7 +37,7 @@ sh scripts/cloud-agent-start.sh
 4. Extend repo tests for C1/C3 and P6–P8 when PATH is required.
 5. Promote a new Cloud environment **Build** after merge.
 
-Canonical merge SHA for `cmp` is recorded in the **`canonical-lifecycle-release`** PR description and later in `docs/cloud-agent-lifecycle-hosted-evidence.md` (`convergence-audit`).
+Canonical merge SHA for `cmp` is recorded in the **`canonical-lifecycle-release`** and **`canonical-patch-release-1.18.1`** PR descriptions on `cursor-team-marketplace` `main`.
 
 ## Patch: 1.18.0 → 1.18.1
 

@@ -1,3 +1,4 @@
 node_modules/
+.agent-runs/
 docs/engineering-invariants.local.yml
 docs/engineering-invariants.local.md

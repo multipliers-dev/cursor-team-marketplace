@@ -79,7 +79,7 @@ Relative to the `team-harness` plugin root:
 | `scripts/format-after-edit.sh` | Optional Layer 2a: fail-open Prettier on agent-edited paths; copy to `.cursor/hooks/format.sh` + wire `afterFileEdit` — **agent ergonomics only**, not a Husky or pre-commit substitute |
 | `scripts/cloud-agent-session-path.sh` | Reorder PATH — `${CLOUD_AGENT_NODE_PREFIX:-/usr/local}/bin` first (idempotent); source explicitly before start when required |
 | `scripts/cloud-agent-install.sh` | If PATH Node major ≠ `REPO_ROOT/.nvmrc` major, install full Node prefix; run declared dependency command with cwd `REPO_ROOT` |
-| `scripts/cloud-agent-start.sh` | Node probe log + **compare line** (diagnostic only) + exec-daemon WARN + blocking `ensure-hooks` (`ENSURE_HOOKS_MODE=wait`, default 120s) — **does not** source session-path; compose in `environment.json` when PATH correction is required ([1.17→1.18 migration](../docs/cloud-agent-1.17-to-1.18-migration.md)) |
+| `scripts/cloud-agent-start.sh` | Node probe log + **compare line** (diagnostic only) + exec-daemon WARN + blocking `ensure-hooks` (`ENSURE_HOOKS_MODE=wait`, default 120s) — **does not** source session-path; compose in `environment.json` when PATH correction is required ([1.17→1.18 migration](../../docs/cloud-agent-1.17-to-1.18-migration.md)) |
 
 ## One-time wiring checklist (per Husky repo)
 
@@ -101,10 +101,14 @@ When **Cloud Agents are expected**, complete all applicable steps during bootstr
    - If `engines.node` implies a newer major but no `.nvmrc` exists, decide whether to add a `.nvmrc` pin as part of bootstrap before wiring Cloud lifecycle.
 6. **Optional Layer 2a (agent ergonomics):** copy `format-after-edit.sh` → `.cursor/hooks/format.sh` and add `afterFileEdit` to `hooks.json` (e.g. 30s timeout). This is a **redundant formatting path for agent sessions** — it does **not** replace Husky, pre-commit lint/typecheck/format:check, or CI. Skip for test+typecheck-only repos (e.g. greenfield `/repo-bootstrap`).
 7. Verify on Cloud: Build runs `install` → deps + `prepare`; `start` runs `cloud-agent-start.sh` (wait-mode ensure-hooks inside); a commit triggers the bridge (`[ensure-hooks]` messages on **stderr**) and runs the repo’s Husky hooks.
-8. **Node-pinned repos:** operators keep **Cursor User Rules** aligned with [`docs/engineering-invariants.md`](../../../docs/engineering-invariants.md) (detect + same-command recovery under **Cloud hooks**). Regenerate via `npm run generate:engineering-invariants-local` after pulling changes; do not vend a separate `AGENTS.md` block from team-harness.
+8. **Node-pinned repos:** operators keep **Cursor User Rules** aligned with [`docs/engineering-invariants.md`](../../../../docs/engineering-invariants.md) (detect + same-command recovery under **Cloud hooks**). Regenerate via `npm run generate:engineering-invariants-local` after pulling changes; do not vend a separate `AGENTS.md` block from team-harness.
 9. **After `git worktree add`:** run `npm run prepare` (or `npm run verify:git-hooks` after prepare) in the new worktree before committing — worktrees inherit `core.hooksPath=.husky/_` but not executable `.husky/_` shims until prepare runs there.
 10. **When re-wiring existing repos:** re-copy Layer 1 scripts (`prepare-git-hooks.sh`, `verify-git-hooks.sh`, `husky-shim-repair.sh`, `ensure-hooks.sh`, `session-ensure-git-hooks.sh`) plus `cloud-agent-start.sh` from the installed plugin — older copies may lack agent-hooks wait/fail-closed modes, worktree shim self-healing, sessionStart bridge warnings, or the session Node **compare line** (`Node: expected major=…` with `[OK]` / `[MISMATCH]` / `[UNPINNED]` / `[INDETERMINATE]`). Update `environment.json` `start` to `sh scripts/cloud-agent-start.sh` (or session-path composition when pinned — see step 5).
 11. **After merge:** trigger and promote a **new environment Build** so Cloud stops reusing the old snapshot. The plugin cannot automate Build promotion.
+
+## Hosted verification (operators)
+
+When proving Cloud hook behaviour after wiring, use the classified **H-C1** fence and isolated **H-PKG** contracts plus platform limitation labels in [cloud-hosted-hook-verification.md](../../docs/cloud-hosted-hook-verification.md). Per-repo verdict tables and programme merge inventory stay in private operator evidence, not in this public skill.
 
 ## Conceptual `environment.json` shapes
 
